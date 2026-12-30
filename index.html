@@ -1,0 +1,1714 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>HORIZON — 360° 全景视界</title>
+  <style>
+    :root {
+      --bg: #08090b;
+      --glass: rgba(10, 12, 16, 0.56);
+      --glass-strong: rgba(12, 15, 20, 0.72);
+      --border: rgba(255, 255, 255, 0.10);
+      --border-hover: rgba(255, 255, 255, 0.22);
+      --text: rgba(244, 246, 249, 0.94);
+      --text-muted: rgba(210, 216, 226, 0.62);
+      --north: #f05a3e;
+      --north-glow: rgba(240, 90, 62, 0.42);
+      --accent: #7ec8ff;
+      --px-per-deg: 3.2;
+    }
+
+    * {
+      box-sizing: border-box;
+      -webkit-tap-highlight-color: transparent;
+    }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background: var(--bg);
+      color: var(--text);
+      font-family: -apple-system, BlinkMacSystemFont, "SF Pro Text", "PingFang SC", "HarmonyOS Sans SC", "Microsoft YaHei", sans-serif;
+      user-select: none;
+      -webkit-user-select: none;
+      touch-action: none;
+    }
+
+    #stage {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      background: var(--bg);
+      overflow: hidden;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #glCanvas {
+      display: block;
+      width: 100%;
+      height: 100%;
+      cursor: grab;
+      touch-action: none;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+
+    #glCanvas.dragging {
+      cursor: grabbing;
+    }
+
+    /* Glass surface */
+    .glass {
+      background: var(--glass);
+      backdrop-filter: blur(14px);
+      -webkit-backdrop-filter: blur(14px);
+      border: 1px solid var(--border);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.34);
+    }
+
+    /* HUD container */
+    #hud {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 10;
+      transition: opacity 0.22s ease;
+    }
+
+    body.hud-hidden #hud {
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    body.hud-hidden #hud * {
+      pointer-events: none !important;
+    }
+
+    /* Top-left source chip */
+    #brandChip {
+      position: fixed;
+      top: 18px;
+      left: 18px;
+      padding: 8px 14px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 10px;
+      max-width: min(360px, 44vw);
+      pointer-events: auto;
+    }
+
+    .brand-wordmark {
+      font-size: 11px;
+      font-weight: 700;
+      letter-spacing: 0.18em;
+      color: var(--text);
+      white-space: nowrap;
+    }
+
+    .brand-divider {
+      width: 1px;
+      height: 12px;
+      background: rgba(255, 255, 255, 0.16);
+      flex-shrink: 0;
+    }
+
+    #sourceLabel {
+      font-size: 11.5px;
+      color: var(--text-muted);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      font-variant-numeric: tabular-nums;
+    }
+
+    /* Top-center Heading Tape Capsule */
+    #headingCapsule {
+      position: fixed;
+      top: 14px;
+      left: 50%;
+      transform: translateX(-50%);
+      width: min(360px, 54vw);
+      height: 48px;
+      border-radius: 999px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-start;
+      overflow: hidden;
+      pointer-events: auto;
+      cursor: ew-resize;
+      touch-action: none;
+    }
+
+    #headingCapsule.pulse {
+      animation: northPulse 0.55s ease-out;
+    }
+
+    #headingReadout {
+      margin-top: 5px;
+      display: inline-flex;
+      align-items: baseline;
+      gap: 5px;
+      font-size: 12px;
+      font-weight: 600;
+      line-height: 1;
+      letter-spacing: 0.04em;
+      font-variant-numeric: tabular-nums;
+      pointer-events: none;
+    }
+
+    #headingCardinal {
+      color: var(--text-muted);
+      font-size: 10.5px;
+      font-weight: 600;
+    }
+
+    #headingCardinal.is-north {
+      color: var(--north);
+    }
+
+    #tapeViewport {
+      position: relative;
+      width: 100%;
+      height: 26px;
+      margin-top: 2px;
+      overflow: hidden;
+      mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 18%, #000 82%, transparent);
+      pointer-events: none;
+    }
+
+    #tapeTrack {
+      position: absolute;
+      top: 0;
+      left: 50%;
+      height: 100%;
+      will-change: transform;
+    }
+
+    .tape-tick {
+      position: absolute;
+      bottom: 0;
+      transform: translateX(-50%);
+      width: 1px;
+      background: rgba(255, 255, 255, 0.24);
+    }
+
+    .tape-tick.major {
+      height: 9px;
+      background: rgba(255, 255, 255, 0.58);
+    }
+
+    .tape-tick.minor {
+      height: 5px;
+    }
+
+    .tape-label {
+      position: absolute;
+      top: 1px;
+      transform: translateX(-50%);
+      font-size: 9.5px;
+      font-weight: 600;
+      letter-spacing: 0.03em;
+      color: rgba(232, 236, 242, 0.68);
+      font-variant-numeric: tabular-nums;
+      white-space: nowrap;
+    }
+
+    .tape-label.cardinal {
+      color: rgba(244, 246, 249, 0.92);
+    }
+
+    .tape-label.north {
+      color: var(--north);
+    }
+
+    #tapeCenterMarker {
+      position: absolute;
+      bottom: 0;
+      left: 50%;
+      width: 1.5px;
+      height: 8px;
+      transform: translateX(-50%);
+      background: var(--north);
+      border-radius: 1px;
+      pointer-events: none;
+    }
+
+    /* Top-right Google Maps-style Compass */
+    #compassCluster {
+      position: fixed;
+      top: 14px;
+      right: 18px;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 7px;
+      pointer-events: auto;
+    }
+
+    #compassBtn {
+      width: 64px;
+      height: 64px;
+      padding: 0;
+      border-radius: 50%;
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      color: var(--text);
+      outline: none;
+      position: relative;
+    }
+
+    #compassBtn:hover {
+      border-color: var(--border-hover);
+      background: var(--glass-strong);
+    }
+
+    #compassBtn.pulse {
+      animation: northPulse 0.55s ease-out;
+    }
+
+    @keyframes northPulse {
+      0% { box-shadow: 0 0 0 0 rgba(240, 90, 62, 0.65), 0 8px 28px rgba(0, 0, 0, 0.34); }
+      100% { box-shadow: 0 0 0 14px rgba(240, 90, 62, 0), 0 8px 28px rgba(0, 0, 0, 0.34); }
+    }
+
+    #setNorthBtn {
+      height: 24px;
+      padding: 0 11px;
+      border-radius: 999px;
+      font-size: 11px;
+      font-weight: 500;
+      letter-spacing: 0.02em;
+      color: rgba(240, 243, 248, 0.88);
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    #setNorthBtn:hover {
+      background: var(--glass-strong);
+      border-color: rgba(240, 90, 62, 0.55);
+      color: #fff;
+    }
+
+    /* Delicate center aim crosshair shown ONLY while hovering 「设为正北」 */
+    #aimCrosshair {
+      position: fixed;
+      top: 50%;
+      left: 50%;
+      width: 14px;
+      height: 14px;
+      transform: translate(-50%, -50%);
+      pointer-events: none;
+      opacity: 0;
+      transition: opacity 0.16s ease;
+      z-index: 9;
+    }
+
+    #aimCrosshair.visible {
+      opacity: 0.82;
+    }
+
+    /* Bottom-center floating dock */
+    #dock {
+      position: fixed;
+      bottom: 20px;
+      left: 50%;
+      transform: translateX(-50%);
+      padding: 5px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 3px;
+      pointer-events: auto;
+      max-width: 96vw;
+      overflow-x: auto;
+    }
+
+    .dock-btn {
+      appearance: none;
+      background: transparent;
+      border: 1px solid transparent;
+      color: rgba(236, 240, 245, 0.88);
+      font-family: inherit;
+      font-size: 12px;
+      font-weight: 500;
+      height: 34px;
+      padding: 0 13px;
+      border-radius: 999px;
+      display: inline-flex;
+      align-items: center;
+      gap: 6px;
+      cursor: pointer;
+      white-space: nowrap;
+      transition: background 0.15s ease, color 0.15s ease, border-color 0.15s ease;
+    }
+
+    .dock-btn:hover {
+      background: rgba(255, 255, 255, 0.10);
+      color: #fff;
+    }
+
+    .dock-btn.active {
+      background: rgba(126, 200, 255, 0.18);
+      border-color: rgba(126, 200, 255, 0.42);
+      color: #b7e1ff;
+    }
+
+    .dock-sep {
+      width: 1px;
+      height: 16px;
+      background: rgba(255, 255, 255, 0.10);
+      margin: 0 2px;
+      flex-shrink: 0;
+    }
+
+    /* Bottom-left micro telemetry */
+    #telemetry {
+      position: fixed;
+      bottom: 24px;
+      left: 20px;
+      font-size: 11px;
+      color: var(--text-muted);
+      font-variant-numeric: tabular-nums;
+      letter-spacing: 0.02em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+
+    /* Bottom-right subtle demo hint */
+    #demoHint {
+      position: fixed;
+      bottom: 24px;
+      right: 20px;
+      font-size: 11px;
+      color: rgba(210, 216, 226, 0.56);
+      letter-spacing: 0.02em;
+      text-shadow: 0 1px 6px rgba(0, 0, 0, 0.65);
+      pointer-events: none;
+    }
+
+    /* Restore pill when HUD hidden */
+    #hudRestorePill {
+      position: fixed;
+      bottom: 18px;
+      left: 50%;
+      transform: translateX(-50%);
+      z-index: 20;
+      padding: 6px 14px;
+      border-radius: 999px;
+      font-size: 11.5px;
+      color: rgba(235, 239, 246, 0.8);
+      cursor: pointer;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease;
+    }
+
+    body.hud-hidden #hudRestorePill {
+      opacity: 0.72;
+      pointer-events: auto;
+    }
+
+    body.hud-hidden #hudRestorePill:hover {
+      opacity: 1;
+    }
+
+    /* Full-window drag & drop overlay */
+    #dropOverlay {
+      position: fixed;
+      inset: 0;
+      z-index: 40;
+      background: rgba(8, 10, 14, 0.76);
+      backdrop-filter: blur(10px);
+      -webkit-backdrop-filter: blur(10px);
+      display: grid;
+      place-items: center;
+      padding: 24px;
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.16s ease;
+    }
+
+    #dropOverlay.visible {
+      opacity: 1;
+    }
+
+    .drop-frame {
+      width: min(560px, 90vw);
+      height: min(300px, 54vh);
+      border-radius: 24px;
+      border: 1.5px dashed rgba(126, 200, 255, 0.68);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 10px;
+      text-align: center;
+    }
+
+    .drop-title {
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+    }
+
+    .drop-sub {
+      font-size: 12.5px;
+      color: rgba(215, 222, 234, 0.72);
+    }
+
+    /* Non-blocking toast */
+    #toast {
+      position: fixed;
+      top: 76px;
+      left: 50%;
+      transform: translateX(-50%) translateY(-6px);
+      z-index: 35;
+      padding: 8px 16px;
+      border-radius: 999px;
+      font-size: 12px;
+      color: var(--text);
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.2s ease, transform 0.2s ease;
+      white-space: nowrap;
+      max-width: 92vw;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    #toast.visible {
+      opacity: 1;
+      transform: translateX(-50%) translateY(0);
+    }
+
+    @media (max-width: 720px) {
+      #brandChip {
+        top: 12px;
+        left: 12px;
+        padding: 6px 11px;
+        max-width: 48vw;
+      }
+      .brand-wordmark {
+        letter-spacing: 0.12em;
+      }
+      #headingCapsule {
+        top: 60px;
+        width: min(320px, 82vw);
+        height: 44px;
+      }
+      #compassCluster {
+        top: 10px;
+        right: 12px;
+      }
+      #compassBtn {
+        width: 54px;
+        height: 54px;
+      }
+      #telemetry, #demoHint {
+        display: none;
+      }
+      #dock {
+        bottom: 14px;
+      }
+      .dock-btn {
+        padding: 0 10px;
+        font-size: 11.5px;
+      }
+    }
+  </style>
+</head>
+<body>
+  <div id="stage">
+    <canvas id="glCanvas" aria-label="360度全景视界画布"></canvas>
+  </div>
+
+  <!-- Hidden file input -->
+  <input id="fileInput" type="file" accept="image/*" hidden />
+
+  <!-- Subtle aim crosshair shown ONLY while hovering「设为正北」-->
+  <svg id="aimCrosshair" viewBox="0 0 14 14" aria-hidden="true">
+    <line x1="7" y1="0" x2="7" y2="5" stroke="rgba(240,90,62,0.9)" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="7" y1="9" x2="7" y2="14" stroke="rgba(240,90,62,0.9)" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="0" y1="7" x2="5" y2="7" stroke="rgba(240,90,62,0.9)" stroke-width="1.2" stroke-linecap="round"/>
+    <line x1="9" y1="7" x2="14" y2="7" stroke="rgba(240,90,62,0.9)" stroke-width="1.2" stroke-linecap="round"/>
+  </svg>
+
+  <!-- Minimal HUD -->
+  <div id="hud">
+    <!-- Top-left: brand + current source -->
+    <div id="brandChip" class="glass">
+      <span class="brand-wordmark">HORIZON</span>
+      <span class="brand-divider"></span>
+      <span id="sourceLabel">演示天际线 · 2048×1024</span>
+    </div>
+
+    <!-- Top-center: Interactive Heading Tape HUD -->
+    <div id="headingCapsule" class="glass" title="左右拖动可直接旋转视角">
+      <div id="headingReadout">
+        <span id="headingDeg">000°</span>
+        <span id="headingCardinal" class="is-north">N</span>
+      </div>
+      <div id="tapeViewport">
+        <div id="tapeTrack"></div>
+        <div id="tapeCenterMarker"></div>
+      </div>
+    </div>
+
+    <!-- Top-right: Google Maps-style rotating compass + Set North -->
+    <div id="compassCluster">
+      <button id="compassBtn" class="glass" type="button" title="点击归北 (正北 0°)" aria-label="点击归北">
+        <svg viewBox="0 0 60 60" width="58" height="58" aria-hidden="true">
+          <!-- Fixed outer subtle ticks -->
+          <g stroke="rgba(255,255,255,0.18)" stroke-width="1">
+            <line x1="30" y1="3" x2="30" y2="6.5"/>
+            <line x1="57" y1="30" x2="53.5" y2="30"/>
+            <line x1="30" y1="57" x2="30" y2="53.5"/>
+            <line x1="3" y1="30" x2="6.5" y2="30"/>
+          </g>
+          <!-- Stationary vermilion forward lubber notch at 12 o'clock -->
+          <polygon points="30,1.5 27.2,5.6 32.8,5.6" fill="#F05A3E"/>
+
+          <!-- Rotating rose (NO CSS transition — strictly real-time locked) -->
+          <g id="compassRotor" transform="rotate(0 30 30)">
+            <!-- Subtle inner ring -->
+            <circle cx="30" cy="30" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="0.9"/>
+
+            <!-- Cardinal upright labels -->
+            <text id="lblN" x="30" y="12.5" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#F05A3E" transform="rotate(0 30 12.5)">N</text>
+            <text id="lblE" x="47.5" y="30" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="600" fill="rgba(235,240,248,0.56)" transform="rotate(0 47.5 30)">E</text>
+            <text id="lblS" x="30" y="47.5" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="600" fill="rgba(235,240,248,0.56)" transform="rotate(0 30 47.5)">S</text>
+            <text id="lblW" x="12.5" y="30" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="600" fill="rgba(235,240,248,0.56)" transform="rotate(0 12.5 30)">W</text>
+
+            <!-- Red North arrowhead -->
+            <polygon points="30,17.5 26.2,30 30,27.8 33.8,30" fill="#F05A3E"/>
+            <!-- Silver-white South arrowhead -->
+            <polygon points="30,42.5 26.2,30 30,32.2 33.8,30" fill="rgba(228,234,244,0.68)"/>
+            <!-- Center pivot -->
+            <circle cx="30" cy="30" r="2.1" fill="#0A0C10" stroke="rgba(255,255,255,0.75)" stroke-width="1"/>
+          </g>
+        </svg>
+      </button>
+      <button id="setNorthBtn" class="glass" type="button" title="将当前朝向设为正北 (C)">设为正北</button>
+    </div>
+
+    <!-- Bottom-left: micro telemetry -->
+    <div id="telemetry">俯仰 +0.0° · 视角 75°</div>
+
+    <!-- Bottom-right: subtle initial hint (hidden after user imports image) -->
+    <div id="demoHint">拖入 2:1 全景图无损预览</div>
+
+    <!-- Bottom-center floating dock -->
+    <nav id="dock" class="glass" aria-label="全景控制栏">
+      <button id="btnImport" class="dock-btn" type="button" title="导入本地全景图 (O)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
+        <span>导入图片</span>
+      </button>
+      <div class="dock-sep"></div>
+      <button id="btnAuto" class="dock-btn" type="button" title="自动巡航 (Space)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 12a9 9 0 1 1-2.64-6.36"/><polyline points="21 3 21 9 15 9"/></svg>
+        <span>自动巡航</span>
+      </button>
+      <button id="btnPlanet" class="dock-btn" type="button" title="小行星视角 (P)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><circle cx="12" cy="12" r="8"/><ellipse cx="12" cy="12" rx="11" ry="4" transform="rotate(-22 12 12)"/></svg>
+        <span>小行星</span>
+      </button>
+      <button id="btnReset" class="dock-btn" type="button" title="重置视角 (R)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><polyline points="3 3 3 8 8 8"/></svg>
+        <span>重置视角</span>
+      </button>
+      <div class="dock-sep"></div>
+      <button id="btnPure" class="dock-btn" type="button" title="纯净模式 (H)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M1 12s4-7 11-7 11 7 11 7-4 7-11 7-11-7-11-7z"/><circle cx="12" cy="12" r="3"/></svg>
+        <span>纯净</span>
+      </button>
+      <button id="btnFull" class="dock-btn" type="button" title="全屏 (F)">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M8 3H5a2 2 0 0 0-2 2v3m18 0V5a2 2 0 0 0-2-2h-3m0 18h3a2 2 0 0 0 2-2v-3M3 16v3a2 2 0 0 0 2 2h3"/></svg>
+        <span>全屏</span>
+      </button>
+    </nav>
+  </div>
+
+  <!-- Minimal restore pill when HUD is hidden -->
+  <button id="hudRestorePill" class="glass" type="button">显示界面 (H)</button>
+
+  <!-- Full-window drop overlay -->
+  <div id="dropOverlay" aria-hidden="true">
+    <div class="drop-frame">
+      <div class="drop-title">松开即可加载 360° 全景图</div>
+      <div class="drop-sub">纯本地 WebGL 无损渲染 · 不上传服务器 · 自动替换当前画面</div>
+    </div>
+  </div>
+
+  <!-- Toast -->
+  <div id="toast" class="glass" role="status" aria-live="polite"></div>
+
+  <script>
+    (function () {
+      'use strict';
+
+      // ============================================================
+      // 1. Constants & Utilities
+      // ============================================================
+      const DEG = Math.PI / 180;
+      const RAD = 180 / Math.PI;
+      const PX_PER_DEG = 3.2;
+      const MIN_FOV = 30;
+      const MAX_FOV = 115;
+      const MAX_PLANET_FOV = 145;
+      const DEFAULT_FOV = 75;
+      const PLANET_DEFAULT_FOV = 128;
+
+      const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
+      const degToRad = (d) => d * DEG;
+      const radToDeg = (r) => r * RAD;
+      const normalizeHeading = (deg) => ((deg % 360) + 360) % 360;
+      const shortestAngleDelta = (from, to) => ((to - from + 540) % 360) - 180;
+      const isPowerOfTwo = (n) => (n & (n - 1)) === 0 && n > 0;
+      const nearestPow2 = (v, maxVal) => {
+        const p = Math.pow(2, Math.round(Math.log2(Math.max(2, v))));
+        return clamp(p, 2, maxVal);
+      };
+
+      const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
+      const getCardinal = (h) => CARDINALS[Math.round(h / 45) % 8];
+
+      // ============================================================
+      // 2. DOM References
+      // ============================================================
+      const canvas = document.getElementById('glCanvas');
+      const fileInput = document.getElementById('fileInput');
+      const sourceLabel = document.getElementById('sourceLabel');
+      const demoHint = document.getElementById('demoHint');
+      const telemetry = document.getElementById('telemetry');
+
+      const headingCapsule = document.getElementById('headingCapsule');
+      const headingDegEl = document.getElementById('headingDeg');
+      const headingCardinalEl = document.getElementById('headingCardinal');
+      const tapeTrack = document.getElementById('tapeTrack');
+
+      const compassBtn = document.getElementById('compassBtn');
+      const compassRotor = document.getElementById('compassRotor');
+      const lblN = document.getElementById('lblN');
+      const lblE = document.getElementById('lblE');
+      const lblS = document.getElementById('lblS');
+      const lblW = document.getElementById('lblW');
+      const setNorthBtn = document.getElementById('setNorthBtn');
+      const aimCrosshair = document.getElementById('aimCrosshair');
+
+      const btnImport = document.getElementById('btnImport');
+      const btnAuto = document.getElementById('btnAuto');
+      const btnPlanet = document.getElementById('btnPlanet');
+      const btnReset = document.getElementById('btnReset');
+      const btnPure = document.getElementById('btnPure');
+      const btnFull = document.getElementById('btnFull');
+      const hudRestorePill = document.getElementById('hudRestorePill');
+      const dropOverlay = document.getElementById('dropOverlay');
+      const toastEl = document.getElementById('toast');
+
+      // ============================================================
+      // 3. Build Seamless Heading Tape (-180° to +540°)
+      // ============================================================
+      (function buildHeadingTape() {
+        const frag = document.createDocumentFragment();
+        const cardMap = { 0: 'N', 45: 'NE', 90: 'E', 135: 'SE', 180: 'S', 225: 'SW', 270: 'W', 315: 'NW' };
+        for (let d = -180; d <= 540; d += 5) {
+          const x = d * PX_PER_DEG;
+          const isMajor = d % 15 === 0;
+          const tick = document.createElement('div');
+          tick.className = isMajor ? 'tape-tick major' : 'tape-tick minor';
+          tick.style.left = x + 'px';
+          frag.appendChild(tick);
+
+          const norm = normalizeHeading(d);
+          if (norm in cardMap && d % 45 === 0) {
+            const lbl = document.createElement('div');
+            lbl.className = norm === 0 ? 'tape-label cardinal north' : 'tape-label cardinal';
+            lbl.style.left = x + 'px';
+            lbl.textContent = cardMap[norm];
+            frag.appendChild(lbl);
+          } else if (d % 30 === 0) {
+            const lbl = document.createElement('div');
+            lbl.className = 'tape-label';
+            lbl.style.left = x + 'px';
+            lbl.textContent = norm + '°';
+            frag.appendChild(lbl);
+          }
+        }
+        tapeTrack.appendChild(frag);
+      })();
+
+      // ============================================================
+      // 4. Viewer State
+      // ============================================================
+      const state = {
+        yaw: 0,
+        pitch: 0,
+        northOffset: 0,
+        fov: DEFAULT_FOV,
+        planetMode: false,
+        planetMix: 0,
+        autoRotate: false,
+        hasUserImage: false,
+        hudHidden: false
+      };
+
+      const getHeading = () => normalizeHeading(state.yaw - state.northOffset);
+
+      let activeAnim = null;
+      let rafId = 0;
+      let lastFrameTime = 0;
+      let toastTimer = 0;
+      let demoCanvas = null;
+
+      // Pointer drag state (strictly 1:1, ZERO inertia)
+      const activePointers = new Map();
+      const drag = {
+        active: false,
+        pointerId: null,
+        startX: 0,
+        startY: 0,
+        startYaw: 0,
+        startPitch: 0,
+        startTanHalfFov: 0,
+        canvasH: 1
+      };
+      const pinch = {
+        active: false,
+        startDist: 1,
+        startFov: DEFAULT_FOV
+      };
+      const tapeDrag = {
+        active: false,
+        pointerId: null,
+        startX: 0,
+        startYaw: 0
+      };
+
+      // HUD dirty cache (avoid redundant DOM writes when unchanged)
+      const hudCache = {
+        headingText: '',
+        cardText: '',
+        cardIsNorth: null,
+        headingKey: -9999,
+        telemetryText: ''
+      };
+
+      // ============================================================
+      // 5. Native WebGL2 (with WebGL1 Fallback) Initialization
+      // ============================================================
+      let gl = null;
+      let isWebGL2 = false;
+      let program = null;
+      let uniforms = {};
+      let activeTexture = null;
+      let maxTexSize = 4096;
+      let anisoExt = null;
+
+      const VS_GL2 = `#version 300 es
+        precision highp float;
+        void main() {
+          vec2 pos = vec2(
+            (gl_VertexID == 1) ? 3.0 : -1.0,
+            (gl_VertexID == 2) ? 3.0 : -1.0
+          );
+          gl_Position = vec4(pos, 0.0, 1.0);
+        }
+      `;
+
+      const FS_GL2 = `#version 300 es
+        precision highp float;
+        uniform sampler2D uTex;
+        uniform vec2 uResolution;
+        uniform float uAspect;
+        uniform float uYaw;
+        uniform float uPitch;
+        uniform float uFov;
+        uniform float uPlanetMix;
+        out vec4 fragColor;
+
+        void main() {
+          vec2 ndc = (gl_FragCoord.xy / uResolution) * 2.0 - 1.0;
+
+          float sy = sin(uYaw);
+          float cy = cos(uYaw);
+          float sp = sin(uPitch);
+          float cp = cos(uPitch);
+
+          // Rectilinear perspective ray
+          float tanHalfFov = tan(radians(clamp(uFov, 25.0, 120.0)) * 0.5);
+          vec3 ray = normalize(vec3(ndc.x * uAspect * tanHalfFov, ndc.y * tanHalfFov, 1.0));
+          // Pitch around X (uPitch > 0 looks UP)
+          vec3 rP = vec3(ray.x, ray.y * cp + ray.z * sp, -ray.y * sp + ray.z * cp);
+          // Yaw around Y (uYaw > 0 turns RIGHT toward +X)
+          vec3 perspDir = vec3(rP.x * cy + rP.z * sy, rP.y, -rP.x * sy + rP.z * cy);
+
+          // Little Planet stereographic ray
+          float pScale = tan(radians(clamp(uFov, 35.0, 145.0)) * 0.5) * 1.45;
+          vec2 p = vec2(ndc.x * uAspect, ndc.y) * pScale;
+          float r2 = dot(p, p);
+          vec3 spv = vec3(2.0 * p.x, r2 - 1.0, 2.0 * p.y) / (r2 + 1.0);
+          vec3 planetDir = vec3(spv.x * cy + spv.z * sy, spv.y, -spv.x * sy + spv.z * cy);
+
+          vec3 dir = normalize(mix(perspDir, planetDir, clamp(uPlanetMix, 0.0, 1.0)));
+
+          // Pole-safe spherical UV mapping
+          float u = length(dir.xz) < 1e-5 ? 0.5 : (atan(dir.x, dir.z) * 0.15915494309189535 + 0.5);
+          float v = 0.5 - asin(clamp(dir.y, -1.0, 1.0)) * 0.3183098861837907;
+
+          // Eliminate vertical seam at u = 0 / 1 via wrapped mipmap gradients
+          float uAlt = fract(u + 0.5);
+          float dxA = dFdx(u), dxB = dFdx(uAlt);
+          float dyA = dFdy(u), dyB = dFdy(uAlt);
+          vec2 duvdx = vec2(abs(dxA) < abs(dxB) ? dxA : dxB, dFdx(v));
+          vec2 duvdy = vec2(abs(dyA) < abs(dyB) ? dyA : dyB, dFdy(v));
+
+          vec3 color = textureGrad(uTex, vec2(u, v), duvdx, duvdy).rgb;
+          fragColor = vec4(color, 1.0);
+        }
+      `;
+
+      const VS_GL1 = `
+        attribute vec2 aPos;
+        void main() {
+          gl_Position = vec4(aPos, 0.0, 1.0);
+        }
+      `;
+
+      const FS_GL1 = `
+        precision highp float;
+        uniform sampler2D uTex;
+        uniform vec2 uResolution;
+        uniform float uAspect;
+        uniform float uYaw;
+        uniform float uPitch;
+        uniform float uFov;
+        uniform float uPlanetMix;
+
+        void main() {
+          vec2 ndc = (gl_FragCoord.xy / uResolution) * 2.0 - 1.0;
+
+          float sy = sin(uYaw);
+          float cy = cos(uYaw);
+          float sp = sin(uPitch);
+          float cp = cos(uPitch);
+
+          float tanHalfFov = tan(radians(clamp(uFov, 25.0, 120.0)) * 0.5);
+          vec3 ray = normalize(vec3(ndc.x * uAspect * tanHalfFov, ndc.y * tanHalfFov, 1.0));
+          vec3 rP = vec3(ray.x, ray.y * cp + ray.z * sp, -ray.y * sp + ray.z * cp);
+          vec3 perspDir = vec3(rP.x * cy + rP.z * sy, rP.y, -rP.x * sy + rP.z * cy);
+
+          float pScale = tan(radians(clamp(uFov, 35.0, 145.0)) * 0.5) * 1.45;
+          vec2 p = vec2(ndc.x * uAspect, ndc.y) * pScale;
+          float r2 = dot(p, p);
+          vec3 spv = vec3(2.0 * p.x, r2 - 1.0, 2.0 * p.y) / (r2 + 1.0);
+          vec3 planetDir = vec3(spv.x * cy + spv.z * sy, spv.y, -spv.x * sy + spv.z * cy);
+
+          vec3 dir = normalize(mix(perspDir, planetDir, clamp(uPlanetMix, 0.0, 1.0)));
+
+          float u = length(dir.xz) < 1e-5 ? 0.5 : (atan(dir.x, dir.z) * 0.15915494309189535 + 0.5);
+          float v = 0.5 - asin(clamp(dir.y, -1.0, 1.0)) * 0.3183098861837907;
+
+          vec3 color = texture2D(uTex, vec2(u, v)).rgb;
+          gl_FragColor = vec4(color, 1.0);
+        }
+      `;
+
+      function compileShader(type, source) {
+        const shader = gl.createShader(type);
+        gl.shaderSource(shader, source);
+        gl.compileShader(shader);
+        if (!gl.getShaderParameter(shader, gl.COMPILE_STATUS)) {
+          const log = gl.getShaderInfoLog(shader);
+          gl.deleteShader(shader);
+          throw new Error('Shader compile error: ' + log);
+        }
+        return shader;
+      }
+
+      function initWebGL() {
+        const ctxAttrs = {
+          alpha: false,
+          antialias: false,
+          depth: false,
+          stencil: false,
+          preserveDrawingBuffer: false,
+          powerPreference: 'high-performance'
+        };
+
+        gl = canvas.getContext('webgl2', ctxAttrs);
+        if (gl) {
+          isWebGL2 = true;
+        } else {
+          gl = canvas.getContext('webgl', ctxAttrs) || canvas.getContext('experimental-webgl', ctxAttrs);
+          isWebGL2 = false;
+        }
+        if (!gl) {
+          showToast('当前浏览器不支持 WebGL，无法渲染全景图', 5000);
+          return false;
+        }
+
+        maxTexSize = gl.getParameter(gl.MAX_TEXTURE_SIZE) || 4096;
+        anisoExt = gl.getExtension('EXT_texture_filter_anisotropic') ||
+                   gl.getExtension('WEBKIT_EXT_texture_filter_anisotropic') ||
+                   gl.getExtension('MOZ_EXT_texture_filter_anisotropic');
+
+        const vs = compileShader(gl.VERTEX_SHADER, isWebGL2 ? VS_GL2 : VS_GL1);
+        const fs = compileShader(gl.FRAGMENT_SHADER, isWebGL2 ? FS_GL2 : FS_GL1);
+
+        program = gl.createProgram();
+        gl.attachShader(program, vs);
+        gl.attachShader(program, fs);
+        gl.linkProgram(program);
+        if (!gl.getProgramParameter(program, gl.LINK_STATUS)) {
+          throw new Error('Program link error: ' + gl.getProgramInfoLog(program));
+        }
+        gl.deleteShader(vs);
+        gl.deleteShader(fs);
+        gl.useProgram(program);
+
+        if (isWebGL2) {
+          const vao = gl.createVertexArray();
+          gl.bindVertexArray(vao);
+        } else {
+          const buf = gl.createBuffer();
+          gl.bindBuffer(gl.ARRAY_BUFFER, buf);
+          gl.bufferData(gl.ARRAY_BUFFER, new Float32Array([-1, -1, 3, -1, -1, 3]), gl.STATIC_DRAW);
+          const loc = gl.getAttribLocation(program, 'aPos');
+          gl.enableVertexAttribArray(loc);
+          gl.vertexAttribPointer(loc, 2, gl.FLOAT, false, 0, 0);
+        }
+
+        uniforms = {
+          uTex: gl.getUniformLocation(program, 'uTex'),
+          uResolution: gl.getUniformLocation(program, 'uResolution'),
+          uAspect: gl.getUniformLocation(program, 'uAspect'),
+          uYaw: gl.getUniformLocation(program, 'uYaw'),
+          uPitch: gl.getUniformLocation(program, 'uPitch'),
+          uFov: gl.getUniformLocation(program, 'uFov'),
+          uPlanetMix: gl.getUniformLocation(program, 'uPlanetMix')
+        };
+
+        gl.uniform1i(uniforms.uTex, 0);
+        return true;
+      }
+
+      // ============================================================
+      // 6. Seamless Procedural Demo Equirectangular Skyline (2048×1024)
+      //    Strictly 2π-periodic across x = 0 and x = W (ZERO seam!)
+      // ============================================================
+      function createSeamlessDemoCanvas() {
+        const W = 2048;
+        const H = 1024;
+        const c = document.createElement('canvas');
+        c.width = W;
+        c.height = H;
+        const ctx = c.getContext('2d');
+
+        // 1. Base twilight sky & ground gradient
+        const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
+        bgGrad.addColorStop(0.00, '#070b14');
+        bgGrad.addColorStop(0.28, '#111c33');
+        bgGrad.addColorStop(0.44, '#2d3b59');
+        bgGrad.addColorStop(0.495, '#6a5b6e');
+        bgGrad.addColorStop(0.502, '#1a202d');
+        bgGrad.addColorStop(0.62, '#12161e');
+        bgGrad.addColorStop(1.00, '#090b10');
+        ctx.fillStyle = bgGrad;
+        ctx.fillRect(0, 0, W, H);
+
+        // 2. Periodic sunset glow (centered at lon = 0 -> x = W * 0.5)
+        const sunX = W * 0.5;
+        const sunY = H * 0.455;
+        const drawGlow = (cx, cy, r, stops) => {
+          const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, r);
+          for (const [t, col] of stops) g.addColorStop(t, col);
+          ctx.fillStyle = g;
+          ctx.fillRect(0, 0, W, H);
+        };
+        for (const offset of [-W, 0, W]) {
+          drawGlow(sunX + offset, sunY, 520, [
+            [0.0, 'rgba(255, 198, 138, 0.55)'],
+            [0.25, 'rgba(240, 128, 86, 0.28)'],
+            [0.6, 'rgba(130, 82, 118, 0.10)'],
+            [1.0, 'rgba(130, 82, 118, 0.0)']
+          ]);
+        }
+        // Subtle sun disc
+        ctx.fillStyle = 'rgba(255, 232, 196, 0.85)';
+        ctx.beginPath();
+        ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
+        ctx.fill();
+
+        // 3. Periodic distant mountain ridge (cos/sin harmonics)
+        ctx.fillStyle = '#192236';
+        ctx.beginPath();
+        ctx.moveTo(0, H * 0.52);
+        for (let x = 0; x <= W; x += 4) {
+          const a = (x / W) * Math.PI * 2;
+          const ridge =
+            16 * Math.sin(a * 2 + 0.4) +
+            11 * Math.cos(a * 5 - 1.1) +
+            7 * Math.sin(a * 9 + 2.0) +
+            4 * Math.cos(a * 17);
+          ctx.lineTo(x, H * 0.482 - Math.abs(ridge) * 0.9);
+        }
+        ctx.lineTo(W, H * 0.52);
+        ctx.closePath();
+        ctx.fill();
+
+        // 4. Periodic architectural skyline silhouettes (wrapped at x - W, x, x + W)
+        let seed = 4219;
+        const rand = () => {
+          seed = (seed * 16807) % 2147483647;
+          return (seed - 1) / 2147483646;
+        };
+        const baseY = H * 0.502;
+        const buildings = [];
+        for (let i = 0; i < 62; i++) {
+          const bx = (i / 62) * W + (rand() - 0.5) * 14;
+          const bw = 18 + rand() * 36;
+          const distToCenter = Math.abs(Math.sin(((bx - W * 0.5) / W) * Math.PI));
+          const bh = 22 + rand() * (distToCenter * 78 + 44);
+          const shade = 14 + Math.floor(rand() * 14);
+          buildings.push({ bx, bw, bh, shade, litSeed: rand() });
+        }
+
+        for (const b of buildings) {
+          for (const wrap of [-W, 0, W]) {
+            const x = b.bx + wrap;
+            if (x + b.bw < -2 || x > W + 2) continue;
+            ctx.fillStyle = `rgb(${b.shade}, ${b.shade + 5}, ${b.shade + 14})`;
+            ctx.fillRect(x, baseY - b.bh, b.bw, b.bh + 2);
+
+            // Subtle architectural top accent line
+            ctx.fillStyle = 'rgba(180, 200, 235, 0.10)';
+            ctx.fillRect(x, baseY - b.bh, b.bw, 1.5);
+
+            // Sparse warm window bands
+            ctx.fillStyle = 'rgba(255, 205, 145, 0.24)';
+            for (let wy = baseY - b.bh + 8; wy < baseY - 6; wy += 9) {
+              for (let wx = x + 4; wx < x + b.bw - 5; wx += 7) {
+                if (Math.sin(wx * 12.9898 + wy * 78.233 + b.litSeed * 100) > 0.62) {
+                  ctx.fillRect(wx, wy, 2.5, 3);
+                }
+              }
+            }
+          }
+        }
+
+        // 5. Subtle horizon water reflection strip
+        const refGrad = ctx.createLinearGradient(0, baseY, 0, H * 0.58);
+        refGrad.addColorStop(0, 'rgba(240, 150, 95, 0.18)');
+        refGrad.addColorStop(1, 'rgba(18, 22, 30, 0.0)');
+        ctx.fillStyle = refGrad;
+        ctx.fillRect(0, baseY, W, H * 0.08);
+
+        // 6. Clean minimalist polar plaza grid on ground hemisphere (purely periodic)
+        ctx.strokeStyle = 'rgba(160, 185, 220, 0.09)';
+        ctx.lineWidth = 1;
+        // Latitude rings
+        for (const latDeg of [-12, -25, -40, -58, -74]) {
+          const y = H * (0.5 - latDeg / 180);
+          ctx.beginPath();
+          ctx.moveTo(0, y);
+          ctx.lineTo(W, y);
+          ctx.stroke();
+        }
+        // Longitude meridians every 30°
+        for (let d = 0; d < 12; d++) {
+          const x = (d / 12) * W;
+          ctx.beginPath();
+          ctx.moveTo(x, baseY);
+          ctx.lineTo(x, H);
+          ctx.stroke();
+        }
+
+        return c;
+      }
+
+      // ============================================================
+      // 7. Texture Upload & Atomic Replacement
+      // ============================================================
+      function scaleSourceToCanvas(source, targetW, targetH) {
+        const off = document.createElement('canvas');
+        off.width = targetW;
+        off.height = targetH;
+        const ctx = off.getContext('2d');
+        ctx.imageSmoothingEnabled = true;
+        ctx.imageSmoothingQuality = 'high';
+        ctx.drawImage(source, 0, 0, targetW, targetH);
+        return off;
+      }
+
+      function uploadTextureWithFallback(source, origW, origH) {
+        const safeMax = Math.min(maxTexSize, 8192);
+        const candidates = [];
+
+        if (isWebGL2) {
+          if (origW <= safeMax && origH <= safeMax) {
+            candidates.push({ w: origW, h: origH, direct: true });
+          } else {
+            const s = Math.min(safeMax / origW, safeMax / origH);
+            candidates.push({ w: Math.max(2, Math.round(origW * s)), h: Math.max(2, Math.round(origH * s)), direct: false });
+          }
+          if (safeMax >= 4096) candidates.push({ w: 4096, h: 2048, direct: false });
+          candidates.push({ w: 2048, h: 1024, direct: false });
+        } else {
+          // WebGL1: exact Power-of-Two dimensions, LINEAR (no mipmaps)
+          const pW = nearestPow2(Math.min(origW, safeMax), safeMax);
+          const pH = nearestPow2(Math.min(origH, safeMax), safeMax);
+          candidates.push({ w: pW, h: pH, direct: isPowerOfTwo(origW) && isPowerOfTwo(origH) && origW === pW && origH === pH });
+          if (safeMax >= 4096 && pW > 4096) candidates.push({ w: 4096, h: 2048, direct: false });
+          candidates.push({ w: 2048, h: 1024, direct: false });
+        }
+
+        for (const cand of candidates) {
+          const uploadEl = cand.direct ? source : scaleSourceToCanvas(source, cand.w, cand.h);
+          const tex = gl.createTexture();
+          gl.bindTexture(gl.TEXTURE_2D, tex);
+          gl.pixelStorei(gl.UNPACK_FLIP_Y_WEBGL, false);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_S, gl.REPEAT);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_WRAP_T, gl.CLAMP_TO_EDGE);
+          gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MAG_FILTER, gl.LINEAR);
+
+          if (isWebGL2) {
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR_MIPMAP_LINEAR);
+          } else {
+            gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
+          }
+
+          // Clear stale error flag
+          while (gl.getError() !== gl.NO_ERROR) {}
+          gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadEl);
+
+          if (gl.getError() === gl.NO_ERROR) {
+            if (isWebGL2) {
+              gl.generateMipmap(gl.TEXTURE_2D);
+              if (anisoExt) {
+                const maxAniso = gl.getParameter(anisoExt.MAX_TEXTURE_MAX_ANISOTROPY_EXT);
+                gl.texParameterf(gl.TEXTURE_2D, anisoExt.TEXTURE_MAX_ANISOTROPY_EXT, Math.min(4, maxAniso));
+              }
+            }
+            return tex;
+          }
+          gl.deleteTexture(tex);
+        }
+
+        throw new Error('Texture upload failed on all fallback resolutions.');
+      }
+
+      function loadImageFile(file) {
+        if (!file || !file.type.startsWith('image/')) {
+          showToast('请选择有效的图片文件（JPG / PNG / WebP）', 2800);
+          return;
+        }
+        dismissDropOverlay();
+
+        const objUrl = URL.createObjectURL(file);
+        const img = new Image();
+        img.decoding = 'async';
+
+        img.onload = () => {
+          try {
+            if (!img.naturalWidth || !img.naturalHeight) {
+              throw new Error('Empty image dimensions');
+            }
+            const newTex = uploadTextureWithFallback(img, img.naturalWidth, img.naturalHeight);
+            const oldTex = activeTexture;
+            activeTexture = newTex;
+            if (oldTex) {
+              gl.deleteTexture(oldTex);
+            }
+            demoCanvas = null;
+
+            // Reset view cleanly onto imported image
+            activeAnim = null;
+            state.hasUserImage = true;
+            state.yaw = 0;
+            state.pitch = 0;
+            state.northOffset = 0;
+            state.fov = DEFAULT_FOV;
+            state.planetMode = false;
+            state.planetMix = 0;
+            setAutoRotate(false);
+            btnPlanet.classList.remove('active');
+
+            sourceLabel.textContent = `${file.name} · ${img.naturalWidth}×${img.naturalHeight}`;
+            demoHint.style.display = 'none';
+
+            renderFrame();
+            updateHUD(true);
+
+            const aspect = img.naturalWidth / img.naturalHeight;
+            if (Math.abs(aspect - 2) > 0.15) {
+              showToast('当前图片非标准 2:1 比例，已按全景球面映射', 3500);
+            } else {
+              showToast(`已无损加载：${file.name}`, 2400);
+            }
+          } catch (err) {
+            showToast('图片加载失败，请尝试其他全景图片', 3200);
+          } finally {
+            URL.revokeObjectURL(objUrl);
+          }
+        };
+
+        img.onerror = () => {
+          URL.revokeObjectURL(objUrl);
+          showToast('无法解码该图片文件', 2800);
+        };
+
+        img.src = objUrl;
+      }
+
+      // ============================================================
+      // 8. Rendering & Real-Time Locked HUD
+      // ============================================================
+      function resizeCanvas() {
+        if (!gl) return;
+        const dpr = Math.min(window.devicePixelRatio || 1, 2);
+        const rect = canvas.getBoundingClientRect();
+        const w = Math.max(1, Math.round(rect.width * dpr));
+        const h = Math.max(1, Math.round(rect.height * dpr));
+        if (canvas.width !== w || canvas.height !== h) {
+          canvas.width = w;
+          canvas.height = h;
+          gl.viewport(0, 0, w, h);
+        }
+        renderFrame();
+      }
+
+      function renderFrame() {
+        if (!gl || !activeTexture) return;
+        gl.activeTexture(gl.TEXTURE0);
+        gl.bindTexture(gl.TEXTURE_2D, activeTexture);
+        gl.uniform2f(uniforms.uResolution, canvas.width, canvas.height);
+        gl.uniform1f(uniforms.uAspect, canvas.width / Math.max(1, canvas.height));
+        gl.uniform1f(uniforms.uYaw, degToRad(state.yaw));
+        gl.uniform1f(uniforms.uPitch, degToRad(state.pitch));
+        gl.uniform1f(uniforms.uFov, state.fov);
+        gl.uniform1f(uniforms.uPlanetMix, state.planetMix);
+        gl.drawArrays(gl.TRIANGLES, 0, 3);
+      }
+
+      function updateHUD(force = false) {
+        const heading = getHeading();
+        const roundedH = Math.round(heading) % 360;
+        const headingText = String(roundedH).padStart(3, '0') + '°';
+        const cardText = getCardinal(heading);
+        const isNorth = cardText === 'N';
+
+        // 1. Compass rotor & upright counter-rotated labels (ZERO CSS transition)
+        compassRotor.setAttribute('transform', `rotate(${-heading} 30 30)`);
+        lblN.setAttribute('transform', `rotate(${heading} 30 12.5)`);
+        lblE.setAttribute('transform', `rotate(${heading} 47.5 30)`);
+        lblS.setAttribute('transform', `rotate(${heading} 30 47.5)`);
+        lblW.setAttribute('transform', `rotate(${heading} 12.5 30)`);
+
+        // 2. Top-center heading tape slide (ZERO CSS transition)
+        tapeTrack.style.transform = `translate3d(${-heading * PX_PER_DEG}px, 0, 0)`;
+
+        if (force || headingText !== hudCache.headingText) {
+          headingDegEl.textContent = headingText;
+          hudCache.headingText = headingText;
+        }
+        if (force || cardText !== hudCache.cardText) {
+          headingCardinalEl.textContent = cardText;
+          hudCache.cardText = cardText;
+        }
+        if (force || isNorth !== hudCache.cardIsNorth) {
+          headingCardinalEl.classList.toggle('is-north', isNorth);
+          hudCache.cardIsNorth = isNorth;
+        }
+
+        // 3. Bottom-left micro telemetry
+        const pitchSign = state.pitch >= 0 ? '+' : '';
+        const tText = `俯仰 ${pitchSign}${state.pitch.toFixed(1)}° · 视角 ${Math.round(state.fov)}°`;
+        if (force || tText !== hudCache.telemetryText) {
+          telemetry.textContent = tText;
+          hudCache.telemetryText = tText;
+        }
+      }
+
+      // On-demand animation loop (sleeps completely when idle)
+      function ensureLoop() {
+        if (!rafId) {
+          lastFrameTime = performance.now();
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function tick(now) {
+        rafId = 0;
+        const dt = Math.min(0.05, Math.max(0.001, (now - lastFrameTime) * 0.001));
+        lastFrameTime = now;
+
+        let needsMore = false;
+
+        if (activeAnim) {
+          const t = clamp((now - activeAnim.startTime) / activeAnim.duration, 0, 1);
+          const ease = 1 - Math.pow(1 - t, 3);
+          state.yaw = activeAnim.fromYaw + (activeAnim.toYaw - activeAnim.fromYaw) * ease;
+          state.pitch = activeAnim.fromPitch + (activeAnim.toPitch - activeAnim.fromPitch) * ease;
+          state.fov = activeAnim.fromFov + (activeAnim.toFov - activeAnim.fromFov) * ease;
+          state.planetMix = activeAnim.fromPlanet + (activeAnim.toPlanet - activeAnim.fromPlanet) * ease;
+
+          if (t < 1) {
+            needsMore = true;
+          } else {
+            activeAnim = null;
+          }
+        } else if (state.autoRotate) {
+          state.yaw += 6.5 * dt;
+          needsMore = true;
+        }
+
+        renderFrame();
+        updateHUD();
+
+        if (needsMore) {
+          rafId = requestAnimationFrame(tick);
+        }
+      }
+
+      function animateTo(opts, duration = 420) {
+        activeAnim = {
+          startTime: performance.now(),
+          duration,
+          fromYaw: state.yaw,
+          fromPitch: state.pitch,
+          fromFov: state.fov,
+          fromPlanet: state.planetMix,
+          toYaw: opts.yaw !== undefined ? opts.yaw : state.yaw,
+          toPitch: opts.pitch !== undefined ? opts.pitch : state.pitch,
+          toFov: opts.fov !== undefined ? opts.fov : state.fov,
+          toPlanet: opts.planetMix !== undefined ? opts.planetMix : state.planetMix
+        };
+        ensureLoop();
+      }
+
+      function triggerNorthPulse() {
+        compassBtn.classList.remove('pulse');
+        headingCapsule.classList.remove('pulse');
+        void compassBtn.offsetWidth;
+        compassBtn.classList.add('pulse');
+        headingCapsule.classList.add('pulse');
+      }
+
+      function showToast(msg, duration = 2200) {
+        toastEl.textContent = msg;
+        toastEl.classList.add('visible');
+        clearTimeout(toastTimer);
+        toastTimer = setTimeout(() => toastEl.classList.remove('visible'), duration);
+      }
+
+      // ============================================================
+      // 9. Actions
+      // ============================================================
+      function setAutoRotate(enabled) {
+        state.autoRotate = Boolean(enabled);
+        btnAuto.classList.toggle('active', state.autoRotate);
+        if (state.autoRotate) {
+          activeAnim = null;
+          ensureLoop();
+        }
+      }
+
+      function setCurrentAsNorth() {
+        activeAnim = null;
+        setAutoRotate(false);
+        state.northOffset = state.yaw;
+        updateHUD(true);
+        triggerNorthPulse();
+        showToast('已将当前朝向设为正北 (0°)', 1800);
+      }
+
+      function returnToNorth() {
+        setAutoRotate(false);
+        const delta = shortestAngleDelta(state.yaw, state.northOffset);
+        animateTo({ yaw: state.yaw + delta }, 420);
+      }
+
+      function togglePlanetMode() {
+        setAutoRotate(false);
+        state.planetMode = !state.planetMode;
+        btnPlanet.classList.toggle('active', state.planetMode);
+        if (state.planetMode) {
+          animateTo({ planetMix: 1, fov: PLANET_DEFAULT_FOV }, 500);
+        } else {
+          animateTo({ planetMix: 0, fov: DEFAULT_FOV, pitch: 0 }, 500);
+        }
+      }
+
+      function resetView() {
+        setAutoRotate(false);
+        state.planetMode = false;
+        btnPlanet.classList.remove('active');
+        const delta = shortestAngleDelta(state.yaw, state.northOffset);
+        animateTo({ yaw: state.yaw + delta, pitch: 0, fov: DEFAULT_FOV, planetMix: 0 }, 420);
+      }
+
+      function togglePureMode() {
+        state.hudHidden = !state.hudHidden;
+        document.body.classList.toggle('hud-hidden', state.hudHidden);
+        btnPure.classList.toggle('active', state.hudHidden);
+      }
+
+      function toggleFullscreen() {
+        if (!document.fullscreenElement) {
+          document.documentElement.requestFullscreen?.().catch(() => {});
+        } else {
+          document.exitFullscreen?.().catch(() => {});
+        }
+      }
+
+      // ============================================================
+      // 10. Direct 1:1 Pointer Drag, Pinch Zoom, Wheel & Tape Drag
+      // ============================================================
+      function anchorSingleDrag(pointerId, clientX, clientY) {
+        drag.active = true;
+        drag.pointerId = pointerId;
+        drag.startX = clientX;
+        drag.startY = clientY;
+        drag.startYaw = state.yaw;
+        drag.startPitch = state.pitch;
+        drag.startTanHalfFov = Math.tan(degToRad(state.fov) * 0.5);
+        drag.canvasH = Math.max(1, canvas.getBoundingClientRect().height);
+        canvas.classList.add('dragging');
+      }
+
+      function getPinchDistance() {
+        const pts = Array.from(activePointers.values());
+        if (pts.length < 2) return 1;
+        return Math.hypot(pts[1].x - pts[0].x, pts[1].y - pts[0].y) || 1;
+      }
+
+      canvas.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        activeAnim = null;
+        if (state.autoRotate) setAutoRotate(false);
+
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (activePointers.size === 1) {
+          anchorSingleDrag(e.pointerId, e.clientX, e.clientY);
+        } else if (activePointers.size === 2) {
+          drag.active = false;
+          pinch.active = true;
+          pinch.startDist = getPinchDistance();
+          pinch.startFov = state.fov;
+        }
+      });
+
+      window.addEventListener('pointermove', (e) => {
+        if (tapeDrag.active && e.pointerId === tapeDrag.pointerId) {
+          const totalDx = e.clientX - tapeDrag.startX;
+          state.yaw = tapeDrag.startYaw - totalDx / PX_PER_DEG;
+          renderFrame();
+          updateHUD();
+          return;
+        }
+
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.set(e.pointerId, { x: e.clientX, y: e.clientY });
+
+        if (pinch.active && activePointers.size >= 2) {
+          const dist = getPinchDistance();
+          const maxF = state.planetMode ? MAX_PLANET_FOV : MAX_FOV;
+          state.fov = clamp(pinch.startFov * (pinch.startDist / dist), MIN_FOV, maxF);
+          renderFrame();
+          updateHUD();
+          return;
+        }
+
+        if (drag.active && e.pointerId === drag.pointerId) {
+          const totalDx = e.clientX - drag.startX;
+          const totalDy = e.clientY - drag.startY;
+          if (state.planetMode) {
+            state.yaw = drag.startYaw - radToDeg(totalDx * 0.0045);
+          } else {
+            const radPerPx = (2 * drag.startTanHalfFov) / drag.canvasH;
+            const pitchCos = Math.max(0.45, Math.cos(degToRad(drag.startPitch)));
+            state.yaw = drag.startYaw - radToDeg((totalDx * radPerPx) / pitchCos);
+            state.pitch = clamp(drag.startPitch + radToDeg(totalDy * radPerPx), -88, 88);
+          }
+          renderFrame();
+          updateHUD();
+        }
+      });
+
+      function endPointer(e) {
+        if (tapeDrag.active && e.pointerId === tapeDrag.pointerId) {
+          tapeDrag.active = false;
+          tapeDrag.pointerId = null;
+          return;
+        }
+
+        if (!activePointers.has(e.pointerId)) return;
+        activePointers.delete(e.pointerId);
+
+        if (activePointers.size === 0) {
+          drag.active = false;
+          drag.pointerId = null;
+          pinch.active = false;
+          canvas.classList.remove('dragging');
+        } else if (activePointers.size === 1) {
+          // Seamless 2 -> 1 finger re-anchor so view never jumps
+          pinch.active = false;
+          const [remId, remPt] = activePointers.entries().next().value;
+          anchorSingleDrag(remId, remPt.x, remPt.y);
+        }
+      }
+
+      window.addEventListener('pointerup', endPointer);
+      window.addEventListener('pointercancel', endPointer);
+      window.addEventListener('blur', () => {
+        activePointers.clear();
+        drag.active = false;
+        drag.pointerId = null;
+        pinch.active = false;
+        tapeDrag.active = false;
+        tapeDrag.pointerId = null;
+        canvas.classList.remove('dragging');
+      });
+
+      canvas.addEventListener('dragstart', (e) => e.preventDefault());
+      canvas.addEventListener('contextmenu', (e) => e.preventDefault());
+
+      // Interactive Heading Tape 1:1 horizontal drag
+      headingCapsule.addEventListener('pointerdown', (e) => {
+        if (e.pointerType === 'mouse' && e.button !== 0) return;
+        e.stopPropagation();
+        activeAnim = null;
+        if (state.autoRotate) setAutoRotate(false);
+        tapeDrag.active = true;
+        tapeDrag.pointerId = e.pointerId;
+        tapeDrag.startX = e.clientX;
+        tapeDrag.startYaw = state.yaw;
+      });
+
+      // Wheel FOV zoom (cancels active animation; re-anchors if dragging)
+      canvas.addEventListener('wheel', (e) => {
+        e.preventDefault();
+        activeAnim = null;
+        const maxF = state.planetMode ? MAX_PLANET_FOV : MAX_FOV;
+        const delta = Math.sign(e.deltaY) * Math.min(Math.abs(e.deltaY) * 0.045, 7);
+        state.fov = clamp(state.fov + delta, MIN_FOV, maxF);
+        if (drag.active) {
+          const pt = activePointers.get(drag.pointerId);
+          if (pt) anchorSingleDrag(drag.pointerId, pt.x, pt.y);
+        }
+        renderFrame();
+        updateHUD();
+      }, { passive: false });
+
+      // ============================================================
+      // 11. UI Controls & Keyboard Shortcuts
+      // ============================================================
+      compassBtn.addEventListener('click', returnToNorth);
+      setNorthBtn.addEventListener('click', setCurrentAsNorth);
+      setNorthBtn.addEventListener('mouseenter', () => aimCrosshair.classList.add('visible'));
+      setNorthBtn.addEventListener('mouseleave', () => aimCrosshair.classList.remove('visible'));
+
+      btnImport.addEventListener('click', () => fileInput.click());
+      fileInput.addEventListener('change', () => {
+        const file = fileInput.files && fileInput.files[0];
+        if (file) loadImageFile(file);
+        fileInput.value = '';
+      });
+
+      btnAuto.addEventListener('click', () => setAutoRotate(!state.autoRotate));
+      btnPlanet.addEventListener('click', togglePlanetMode);
+      btnReset.addEventListener('click', resetView);
+      btnPure.addEventListener('click', togglePureMode);
+      btnFull.addEventListener('click', toggleFullscreen);
+      hudRestorePill.addEventListener('click', togglePureMode);
+
+      document.addEventListener('fullscreenchange', () => {
+        btnFull.classList.toggle('active', Boolean(document.fullscreenElement));
+      });
+
+      window.addEventListener('keydown', (e) => {
+        if (e.target.tagName === 'INPUT' || e.target.tagName === 'TEXTAREA') return;
+        const key = e.key.toLowerCase();
+        if (key === 'o') {
+          fileInput.click();
+        } else if (key === 'c') {
+          setCurrentAsNorth();
+        } else if (key === 'r') {
+          resetView();
+        } else if (key === 'p') {
+          togglePlanetMode();
+        } else if (key === ' ') {
+          e.preventDefault();
+          setAutoRotate(!state.autoRotate);
+        } else if (key === 'h') {
+          togglePureMode();
+        } else if (key === 'escape' && state.hudHidden) {
+          togglePureMode();
+        } else if (key === 'f') {
+          toggleFullscreen();
+        }
+      });
+
+      // Full-window drag-and-drop file loading
+      let dragCounter = 0;
+      const dismissDropOverlay = () => {
+        dragCounter = 0;
+        dropOverlay.classList.remove('visible');
+      };
+
+      window.addEventListener('dragenter', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+        dragCounter++;
+        dropOverlay.classList.add('visible');
+      });
+
+      window.addEventListener('dragover', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        e.preventDefault();
+      });
+
+      window.addEventListener('dragleave', (e) => {
+        if (!e.dataTransfer || !Array.from(e.dataTransfer.types).includes('Files')) return;
+        dragCounter = Math.max(0, dragCounter - 1);
+        if (dragCounter === 0) dropOverlay.classList.remove('visible');
+      });
+
+      window.addEventListener('drop', (e) => {
+        e.preventDefault();
+        dismissDropOverlay();
+        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
+        if (file) loadImageFile(file);
+      });
+
+      // ============================================================
+      // 12. Boot
+      // ============================================================
+      if (initWebGL()) {
+        demoCanvas = createSeamlessDemoCanvas();
+        activeTexture = uploadTextureWithFallback(demoCanvas, demoCanvas.width, demoCanvas.height);
+
+        const ro = new ResizeObserver(resizeCanvas);
+        ro.observe(document.getElementById('stage'));
+        window.addEventListener('resize', resizeCanvas);
+
+        resizeCanvas();
+        updateHUD(true);
+      }
+    })();
+  </script>
+</body>
+</html>
