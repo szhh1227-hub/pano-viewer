@@ -8,9 +8,9 @@
     :root {
       --bg: #08090b;
       --glass: rgba(10, 12, 16, 0.56);
-      --glass-strong: rgba(12, 15, 20, 0.72);
+      --glass-strong: rgba(12, 15, 20, 0.74);
       --border: rgba(255, 255, 255, 0.10);
-      --border-hover: rgba(255, 255, 255, 0.22);
+      --border-hover: rgba(255, 255, 255, 0.24);
       --text: rgba(244, 246, 249, 0.94);
       --text-muted: rgba(210, 216, 226, 0.62);
       --north: #f05a3e;
@@ -67,10 +67,10 @@
     /* Glass surface */
     .glass {
       background: var(--glass);
-      backdrop-filter: blur(14px);
-      -webkit-backdrop-filter: blur(14px);
+      backdrop-filter: blur(16px);
+      -webkit-backdrop-filter: blur(16px);
       border: 1px solid var(--border);
-      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.34);
+      box-shadow: 0 8px 28px rgba(0, 0, 0, 0.36);
     }
 
     /* HUD container */
@@ -101,7 +101,7 @@
       display: inline-flex;
       align-items: center;
       gap: 10px;
-      max-width: min(360px, 44vw);
+      max-width: min(380px, 44vw);
       pointer-events: auto;
     }
 
@@ -319,6 +319,305 @@
       opacity: 0.82;
     }
 
+    /* ==========================================================
+       Bottom Multi-Scene Filmstrip (auto-shown when scenes >= 2)
+       ========================================================== */
+    #sceneStrip {
+      position: fixed;
+      bottom: 72px;
+      left: 50%;
+      transform: translateX(-50%) translateY(10px) scale(0.985);
+      display: inline-flex;
+      align-items: center;
+      gap: 9px;
+      padding: 7px 9px;
+      border-radius: 16px;
+      max-width: min(860px, calc(100vw - 360px));
+      opacity: 0;
+      pointer-events: none;
+      transition: opacity 0.24s cubic-bezier(0.22, 1, 0.36, 1),
+                  transform 0.26s cubic-bezier(0.22, 1, 0.36, 1);
+      z-index: 12;
+    }
+
+    body.has-multi-scenes #sceneStrip {
+      opacity: 1;
+      pointer-events: auto;
+      transform: translateX(-50%) translateY(0) scale(1);
+    }
+
+    body.hud-hidden #sceneStrip {
+      opacity: 0 !important;
+      pointer-events: none !important;
+      transform: translateX(-50%) translateY(8px) scale(0.985) !important;
+    }
+
+    .scene-counter {
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      min-width: 30px;
+      padding: 0 3px;
+      line-height: 1.15;
+      font-variant-numeric: tabular-nums;
+      flex-shrink: 0;
+    }
+
+    #sceneCurIdx {
+      font-size: 12.5px;
+      font-weight: 700;
+      letter-spacing: 0.04em;
+      color: var(--text);
+    }
+
+    #sceneTotIdx {
+      font-size: 9.5px;
+      font-weight: 500;
+      letter-spacing: 0.04em;
+      color: rgba(210, 216, 226, 0.46);
+    }
+
+    .strip-divider {
+      width: 1px;
+      height: 28px;
+      background: rgba(255, 255, 255, 0.11);
+      flex-shrink: 0;
+    }
+
+    #sceneScroll {
+      display: flex;
+      align-items: center;
+      gap: 7px;
+      overflow-x: auto;
+      overflow-y: hidden;
+      scroll-behavior: smooth;
+      scrollbar-width: none;
+      padding: 2px 1px;
+      min-width: 0;
+      -webkit-overflow-scrolling: touch;
+    }
+
+    #sceneScroll::-webkit-scrollbar {
+      display: none;
+    }
+
+    #sceneScroll.fade-left:not(.fade-right) {
+      mask-image: linear-gradient(to right, transparent, #000 22px, #000);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000);
+    }
+
+    #sceneScroll.fade-right:not(.fade-left) {
+      mask-image: linear-gradient(to left, transparent, #000 22px, #000);
+      -webkit-mask-image: linear-gradient(to left, transparent, #000 22px, #000);
+    }
+
+    #sceneScroll.fade-left.fade-right {
+      mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+      -webkit-mask-image: linear-gradient(to right, transparent, #000 22px, #000 calc(100% - 22px), transparent);
+    }
+
+    #sceneList {
+      display: inline-flex;
+      align-items: center;
+      gap: 7px;
+    }
+
+    /* Individual 2:1 Equirectangular Scene Card */
+    .scene-card {
+      position: relative;
+      flex: 0 0 auto;
+      width: 88px;
+      height: 44px;
+      border-radius: 9px;
+      overflow: hidden;
+      background: linear-gradient(110deg, rgba(22, 26, 34, 0.95) 25%, rgba(36, 42, 54, 0.95) 50%, rgba(22, 26, 34, 0.95) 75%);
+      background-size: 200% 100%;
+      animation: cardShimmer 1.6s linear infinite;
+      border: 1px solid rgba(255, 255, 255, 0.14);
+      cursor: pointer;
+      opacity: 0.62;
+      transform: translateY(0) scale(1);
+      transition: opacity 0.2s ease,
+                  border-color 0.2s ease,
+                  box-shadow 0.2s ease,
+                  transform 0.2s cubic-bezier(0.22, 1, 0.36, 1);
+    }
+
+    .scene-card.has-thumb {
+      animation: none;
+      background: #0e1117;
+    }
+
+    @keyframes cardShimmer {
+      from { background-position: 200% 0; }
+      to { background-position: -200% 0; }
+    }
+
+    .scene-card:hover {
+      opacity: 0.94;
+      border-color: rgba(255, 255, 255, 0.36);
+      transform: translateY(-1px);
+    }
+
+    .scene-card.active {
+      opacity: 1;
+      border-color: rgba(255, 255, 255, 0.92);
+      box-shadow: 0 0 0 1px rgba(255, 255, 255, 0.18), 0 6px 18px rgba(0, 0, 0, 0.52);
+      transform: translateY(-1px) scale(1.04);
+    }
+
+    .scene-thumb {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+      opacity: 0;
+      transition: opacity 0.26s ease;
+      pointer-events: none;
+    }
+
+    .scene-card.has-thumb .scene-thumb {
+      opacity: 1;
+    }
+
+    /* Subtle bottom readability scrim */
+    .scene-scrim {
+      position: absolute;
+      inset: 0;
+      background: linear-gradient(to top, rgba(6, 8, 12, 0.78) 0%, rgba(6, 8, 12, 0.18) 48%, rgba(6, 8, 12, 0.28) 100%);
+      pointer-events: none;
+    }
+
+    .scene-idx {
+      position: absolute;
+      top: 3.5px;
+      left: 5px;
+      font-size: 8.5px;
+      font-weight: 700;
+      letter-spacing: 0.05em;
+      color: rgba(244, 246, 250, 0.88);
+      font-variant-numeric: tabular-nums;
+      text-shadow: 0 1px 3px rgba(0, 0, 0, 0.85);
+      pointer-events: none;
+    }
+
+    .scene-north-dot {
+      position: absolute;
+      top: 5.5px;
+      right: 6px;
+      width: 5px;
+      height: 5px;
+      border-radius: 50%;
+      background: var(--north);
+      box-shadow: 0 0 6px rgba(240, 90, 62, 0.85);
+      opacity: 0;
+      transition: opacity 0.18s ease;
+      pointer-events: none;
+    }
+
+    .scene-card.calibrated .scene-north-dot {
+      opacity: 1;
+    }
+
+    /* When hovering card, replace dot area smoothly with remove icon */
+    .scene-card:hover .scene-north-dot {
+      opacity: 0;
+    }
+
+    .scene-name {
+      position: absolute;
+      left: 5px;
+      right: 5px;
+      bottom: 3.5px;
+      font-size: 9px;
+      font-weight: 500;
+      letter-spacing: 0.01em;
+      color: rgba(244, 247, 252, 0.92);
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+      text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+      pointer-events: none;
+    }
+
+    .scene-remove {
+      position: absolute;
+      top: 3px;
+      right: 3px;
+      width: 16px;
+      height: 16px;
+      padding: 0;
+      border-radius: 50%;
+      border: 1px solid rgba(255, 255, 255, 0.18);
+      background: rgba(10, 12, 16, 0.78);
+      color: rgba(244, 246, 250, 0.9);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      opacity: 0;
+      transform: scale(0.86);
+      transition: opacity 0.16s ease, transform 0.16s ease, background 0.16s ease, border-color 0.16s ease;
+    }
+
+    .scene-card:hover .scene-remove,
+    .scene-remove:focus-visible {
+      opacity: 1;
+      transform: scale(1);
+    }
+
+    .scene-remove:hover {
+      background: rgba(240, 90, 62, 0.9);
+      border-color: rgba(255, 255, 255, 0.45);
+      color: #fff;
+    }
+
+    /* Subtle spinner while target scene texture decodes */
+    .scene-spinner {
+      position: absolute;
+      top: 50%;
+      left: 50%;
+      width: 16px;
+      height: 16px;
+      margin: -8px 0 0 -8px;
+      border-radius: 50%;
+      border: 1.8px solid rgba(255, 255, 255, 0.22);
+      border-top-color: #fff;
+      opacity: 0;
+      pointer-events: none;
+    }
+
+    .scene-card.loading .scene-spinner {
+      opacity: 1;
+      animation: spin 0.7s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Trailing '+' append button */
+    #btnSceneAdd {
+      flex: 0 0 auto;
+      width: 34px;
+      height: 44px;
+      padding: 0;
+      border-radius: 9px;
+      border: 1px dashed rgba(255, 255, 255, 0.22);
+      background: rgba(255, 255, 255, 0.03);
+      color: rgba(236, 240, 246, 0.72);
+      display: grid;
+      place-items: center;
+      cursor: pointer;
+      transition: background 0.16s ease, border-color 0.16s ease, color 0.16s ease;
+    }
+
+    #btnSceneAdd:hover {
+      background: rgba(255, 255, 255, 0.10);
+      border-color: rgba(255, 255, 255, 0.46);
+      color: #fff;
+    }
+
     /* Bottom-center floating dock */
     #dock {
       position: fixed;
@@ -333,6 +632,11 @@
       pointer-events: auto;
       max-width: 96vw;
       overflow-x: auto;
+      scrollbar-width: none;
+    }
+
+    #dock::-webkit-scrollbar {
+      display: none;
     }
 
     .dock-btn {
@@ -410,7 +714,12 @@
       pointer-events: none;
       user-select: none;
       -webkit-user-select: none;
-      transition: opacity 0.25s ease;
+      transition: bottom 0.24s ease, opacity 0.25s ease;
+    }
+
+    /* Settle watermark symmetrically once demoHint hides */
+    body.has-user-image #zh-watermark {
+      bottom: 24px;
     }
 
     #zh-watermark svg {
@@ -514,6 +823,28 @@
       transform: translateX(-50%) translateY(0);
     }
 
+    @media (hover: none) {
+      .scene-remove {
+        opacity: 0.72;
+        transform: scale(1);
+      }
+      .scene-north-dot {
+        right: 22px;
+      }
+    }
+
+    @media (max-width: 900px) {
+      #telemetry {
+        display: none;
+      }
+      #sceneStrip {
+        max-width: calc(100vw - 24px);
+      }
+      body.has-multi-scenes #zh-watermark {
+        bottom: 146px;
+      }
+    }
+
     @media (max-width: 720px) {
       #brandChip {
         top: 12px;
@@ -537,13 +868,36 @@
         width: 54px;
         height: 54px;
       }
-      #telemetry, #demoHint {
+      #demoHint {
         display: none;
       }
-      #zh-watermark {
+      #zh-watermark,
+      body.has-user-image #zh-watermark {
         width: 52px;
         right: 14px;
         bottom: 68px;
+      }
+      body.has-multi-scenes #zh-watermark {
+        bottom: 128px;
+      }
+      #sceneStrip {
+        bottom: 64px;
+        padding: 6px 8px;
+        gap: 7px;
+        border-radius: 14px;
+      }
+      .scene-card {
+        width: 72px;
+        height: 36px;
+        border-radius: 7px;
+      }
+      #btnSceneAdd {
+        width: 30px;
+        height: 36px;
+        border-radius: 7px;
+      }
+      .strip-divider {
+        height: 22px;
       }
       #dock {
         bottom: 14px;
@@ -560,8 +914,8 @@
     <canvas id="glCanvas" aria-label="360度全景视界画布"></canvas>
   </div>
 
-  <!-- Hidden file input -->
-  <input id="fileInput" type="file" accept="image/*" hidden />
+  <!-- Hidden multi-file input -->
+  <input id="fileInput" type="file" accept="image/*" multiple hidden />
 
   <!-- Subtle aim crosshair shown ONLY while hovering「设为正北」-->
   <svg id="aimCrosshair" viewBox="0 0 14 14" aria-hidden="true">
@@ -596,32 +950,21 @@
     <div id="compassCluster">
       <button id="compassBtn" class="glass" type="button" title="点击归北 (正北 0°)" aria-label="点击归北">
         <svg viewBox="0 0 60 60" width="58" height="58" aria-hidden="true">
-          <!-- Fixed outer subtle ticks -->
           <g stroke="rgba(255,255,255,0.18)" stroke-width="1">
             <line x1="30" y1="3" x2="30" y2="6.5"/>
             <line x1="57" y1="30" x2="53.5" y2="30"/>
             <line x1="30" y1="57" x2="30" y2="53.5"/>
             <line x1="3" y1="30" x2="6.5" y2="30"/>
           </g>
-          <!-- Stationary vermilion forward lubber notch at 12 o'clock -->
           <polygon points="30,1.5 27.2,5.6 32.8,5.6" fill="#F05A3E"/>
-
-          <!-- Rotating rose (NO CSS transition — strictly real-time locked) -->
           <g id="compassRotor" transform="rotate(0 30 30)">
-            <!-- Subtle inner ring -->
             <circle cx="30" cy="30" r="22" fill="none" stroke="rgba(255,255,255,0.08)" stroke-width="0.9"/>
-
-            <!-- Cardinal upright labels -->
             <text id="lblN" x="30" y="12.5" text-anchor="middle" dominant-baseline="central" font-size="8.5" font-weight="700" fill="#F05A3E" transform="rotate(0 30 12.5)">N</text>
             <text id="lblE" x="47.5" y="30" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="600" fill="rgba(235,240,248,0.56)" transform="rotate(0 47.5 30)">E</text>
             <text id="lblS" x="30" y="47.5" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="600" fill="rgba(235,240,248,0.56)" transform="rotate(0 30 47.5)">S</text>
             <text id="lblW" x="12.5" y="30" text-anchor="middle" dominant-baseline="central" font-size="7" font-weight="600" fill="rgba(235,240,248,0.56)" transform="rotate(0 12.5 30)">W</text>
-
-            <!-- Red North arrowhead -->
             <polygon points="30,17.5 26.2,30 30,27.8 33.8,30" fill="#F05A3E"/>
-            <!-- Silver-white South arrowhead -->
             <polygon points="30,42.5 26.2,30 30,32.2 33.8,30" fill="rgba(228,234,244,0.68)"/>
-            <!-- Center pivot -->
             <circle cx="30" cy="30" r="2.1" fill="#0A0C10" stroke="rgba(255,255,255,0.75)" stroke-width="1"/>
           </g>
         </svg>
@@ -633,7 +976,7 @@
     <div id="telemetry">俯仰 +0.0° · 视角 75°</div>
 
     <!-- Bottom-right: subtle initial hint (hidden after user imports image) -->
-    <div id="demoHint">拖入 2:1 全景图无损预览</div>
+    <div id="demoHint">拖入单张或多张 2:1 全景图无损预览</div>
 
     <!-- Bottom-right: ZH viewfinder pure SVG watermark -->
     <div id="zh-watermark" aria-hidden="true">
@@ -650,9 +993,24 @@
       </svg>
     </div>
 
+    <!-- Bottom Multi-Scene Filmstrip (auto-shown when scenes >= 2) -->
+    <section id="sceneStrip" class="glass" aria-label="场景切换栏">
+      <div class="scene-counter" title="使用 ← / → 或 [ / ] 切换场景">
+        <span id="sceneCurIdx">01</span>
+        <span id="sceneTotIdx">/ 02</span>
+      </div>
+      <div class="strip-divider"></div>
+      <div id="sceneScroll">
+        <div id="sceneList"></div>
+      </div>
+      <button id="btnSceneAdd" type="button" title="继续添加全景图 (O)" aria-label="继续添加全景图">
+        <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><line x1="12" y1="5" x2="12" y2="19"/><line x1="5" y1="12" x2="19" y2="12"/></svg>
+      </button>
+    </section>
+
     <!-- Bottom-center floating dock -->
     <nav id="dock" class="glass" aria-label="全景控制栏">
-      <button id="btnImport" class="dock-btn" type="button" title="导入本地全景图 (O)">
+      <button id="btnImport" class="dock-btn" type="button" title="导入或追加本地全景图，支持多选 (O)">
         <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/><polyline points="17 8 12 3 7 8"/><line x1="12" y1="3" x2="12" y2="15"/></svg>
         <span>导入图片</span>
       </button>
@@ -687,8 +1045,8 @@
   <!-- Full-window drop overlay -->
   <div id="dropOverlay" aria-hidden="true">
     <div class="drop-frame">
-      <div class="drop-title">松开即可加载 360° 全景图</div>
-      <div class="drop-sub">纯本地 WebGL 无损渲染 · 不上传服务器 · 自动替换当前画面</div>
+      <div class="drop-title">松开即可添加 360° 全景场景</div>
+      <div class="drop-sub">支持一次拖入多张 · 纯本地 WebGL 无损渲染 · 自动展开底部场景栏</div>
     </div>
   </div>
 
@@ -710,6 +1068,7 @@
       const MAX_PLANET_FOV = 145;
       const DEFAULT_FOV = 75;
       const PLANET_DEFAULT_FOV = 128;
+      const IMAGE_EXT_RE = /\.(jpe?g|png|webp|avif|bmp|gif)$/i;
 
       const clamp = (v, min, max) => (v < min ? min : v > max ? max : v);
       const degToRad = (d) => d * DEG;
@@ -721,6 +1080,9 @@
         const p = Math.pow(2, Math.round(Math.log2(Math.max(2, v))));
         return clamp(p, 2, maxVal);
       };
+      const pad2 = (n) => String(n).padStart(2, '0');
+      const stripExt = (name) => name.replace(/\.[^.\/\\]+$/, '') || name;
+      const isImageFile = (file) => file && ((file.type && file.type.startsWith('image/')) || IMAGE_EXT_RE.test(file.name));
 
       const CARDINALS = ['N', 'NE', 'E', 'SE', 'S', 'SW', 'W', 'NW'];
       const getCardinal = (h) => CARDINALS[Math.round(h / 45) % 8];
@@ -747,6 +1109,13 @@
       const lblW = document.getElementById('lblW');
       const setNorthBtn = document.getElementById('setNorthBtn');
       const aimCrosshair = document.getElementById('aimCrosshair');
+
+      const sceneStrip = document.getElementById('sceneStrip');
+      const sceneCurIdxEl = document.getElementById('sceneCurIdx');
+      const sceneTotIdxEl = document.getElementById('sceneTotIdx');
+      const sceneScroll = document.getElementById('sceneScroll');
+      const sceneListEl = document.getElementById('sceneList');
+      const btnSceneAdd = document.getElementById('btnSceneAdd');
 
       const btnImport = document.getElementById('btnImport');
       const btnAuto = document.getElementById('btnAuto');
@@ -791,19 +1160,26 @@
       })();
 
       // ============================================================
-      // 4. Viewer State
+      // 4. Viewer & Multi-Scene State
       // ============================================================
       const state = {
         yaw: 0,
         pitch: 0,
         northOffset: 0,
+        hasCustomNorth: false,
         fov: DEFAULT_FOV,
         planetMode: false,
         planetMix: 0,
         autoRotate: false,
-        hasUserImage: false,
         hudHidden: false
       };
+
+      const scenes = [];
+      let activeSceneIndex = -1;
+      let nextSceneUid = 1;
+      let switchLoadToken = 0;
+      const thumbQueue = [];
+      let thumbWorkerRunning = false;
 
       const getHeading = () => normalizeHeading(state.yaw - state.northOffset);
 
@@ -837,12 +1213,11 @@
         startYaw: 0
       };
 
-      // HUD dirty cache (avoid redundant DOM writes when unchanged)
+      // HUD dirty cache
       const hudCache = {
         headingText: '',
         cardText: '',
         cardIsNorth: null,
-        headingKey: -9999,
         telemetryText: ''
       };
 
@@ -887,15 +1262,11 @@
           float sp = sin(uPitch);
           float cp = cos(uPitch);
 
-          // Rectilinear perspective ray
           float tanHalfFov = tan(radians(clamp(uFov, 25.0, 120.0)) * 0.5);
           vec3 ray = normalize(vec3(ndc.x * uAspect * tanHalfFov, ndc.y * tanHalfFov, 1.0));
-          // Pitch around X (uPitch > 0 looks UP)
           vec3 rP = vec3(ray.x, ray.y * cp + ray.z * sp, -ray.y * sp + ray.z * cp);
-          // Yaw around Y (uYaw > 0 turns RIGHT toward +X)
           vec3 perspDir = vec3(rP.x * cy + rP.z * sy, rP.y, -rP.x * sy + rP.z * cy);
 
-          // Little Planet stereographic ray
           float pScale = tan(radians(clamp(uFov, 35.0, 145.0)) * 0.5) * 1.45;
           vec2 p = vec2(ndc.x * uAspect, ndc.y) * pScale;
           float r2 = dot(p, p);
@@ -904,11 +1275,9 @@
 
           vec3 dir = normalize(mix(perspDir, planetDir, clamp(uPlanetMix, 0.0, 1.0)));
 
-          // Pole-safe spherical UV mapping
           float u = length(dir.xz) < 1e-5 ? 0.5 : (atan(dir.x, dir.z) * 0.15915494309189535 + 0.5);
           float v = 0.5 - asin(clamp(dir.y, -1.0, 1.0)) * 0.3183098861837907;
 
-          // Eliminate vertical seam at u = 0 / 1 via wrapped mipmap gradients
           float uAlt = fract(u + 0.5);
           float dxA = dFdx(u), dxB = dFdx(uAlt);
           float dyA = dFdy(u), dyB = dFdy(uAlt);
@@ -1047,7 +1416,6 @@
 
       // ============================================================
       // 6. Seamless Procedural Demo Equirectangular Skyline (2048×1024)
-      //    Strictly 2π-periodic across x = 0 and x = W (ZERO seam!)
       // ============================================================
       function createSeamlessDemoCanvas() {
         const W = 2048;
@@ -1057,7 +1425,6 @@
         c.height = H;
         const ctx = c.getContext('2d');
 
-        // 1. Base twilight sky & ground gradient
         const bgGrad = ctx.createLinearGradient(0, 0, 0, H);
         bgGrad.addColorStop(0.00, '#070b14');
         bgGrad.addColorStop(0.28, '#111c33');
@@ -1069,7 +1436,6 @@
         ctx.fillStyle = bgGrad;
         ctx.fillRect(0, 0, W, H);
 
-        // 2. Periodic sunset glow (centered at lon = 0 -> x = W * 0.5)
         const sunX = W * 0.5;
         const sunY = H * 0.455;
         const drawGlow = (cx, cy, r, stops) => {
@@ -1086,13 +1452,11 @@
             [1.0, 'rgba(130, 82, 118, 0.0)']
           ]);
         }
-        // Subtle sun disc
         ctx.fillStyle = 'rgba(255, 232, 196, 0.85)';
         ctx.beginPath();
         ctx.arc(sunX, sunY, 20, 0, Math.PI * 2);
         ctx.fill();
 
-        // 3. Periodic distant mountain ridge (cos/sin harmonics)
         ctx.fillStyle = '#192236';
         ctx.beginPath();
         ctx.moveTo(0, H * 0.52);
@@ -1109,7 +1473,6 @@
         ctx.closePath();
         ctx.fill();
 
-        // 4. Periodic architectural skyline silhouettes (wrapped at x - W, x, x + W)
         let seed = 4219;
         const rand = () => {
           seed = (seed * 16807) % 2147483647;
@@ -1132,12 +1495,8 @@
             if (x + b.bw < -2 || x > W + 2) continue;
             ctx.fillStyle = `rgb(${b.shade}, ${b.shade + 5}, ${b.shade + 14})`;
             ctx.fillRect(x, baseY - b.bh, b.bw, b.bh + 2);
-
-            // Subtle architectural top accent line
             ctx.fillStyle = 'rgba(180, 200, 235, 0.10)';
             ctx.fillRect(x, baseY - b.bh, b.bw, 1.5);
-
-            // Sparse warm window bands
             ctx.fillStyle = 'rgba(255, 205, 145, 0.24)';
             for (let wy = baseY - b.bh + 8; wy < baseY - 6; wy += 9) {
               for (let wx = x + 4; wx < x + b.bw - 5; wx += 7) {
@@ -1149,17 +1508,14 @@
           }
         }
 
-        // 5. Subtle horizon water reflection strip
         const refGrad = ctx.createLinearGradient(0, baseY, 0, H * 0.58);
         refGrad.addColorStop(0, 'rgba(240, 150, 95, 0.18)');
         refGrad.addColorStop(1, 'rgba(18, 22, 30, 0.0)');
         ctx.fillStyle = refGrad;
         ctx.fillRect(0, baseY, W, H * 0.08);
 
-        // 6. Clean minimalist polar plaza grid on ground hemisphere (purely periodic)
         ctx.strokeStyle = 'rgba(160, 185, 220, 0.09)';
         ctx.lineWidth = 1;
-        // Latitude rings
         for (const latDeg of [-12, -25, -40, -58, -74]) {
           const y = H * (0.5 - latDeg / 180);
           ctx.beginPath();
@@ -1167,7 +1523,6 @@
           ctx.lineTo(W, y);
           ctx.stroke();
         }
-        // Longitude meridians every 30°
         for (let d = 0; d < 12; d++) {
           const x = (d / 12) * W;
           ctx.beginPath();
@@ -1207,7 +1562,6 @@
           if (safeMax >= 4096) candidates.push({ w: 4096, h: 2048, direct: false });
           candidates.push({ w: 2048, h: 1024, direct: false });
         } else {
-          // WebGL1: exact Power-of-Two dimensions, LINEAR (no mipmaps)
           const pW = nearestPow2(Math.min(origW, safeMax), safeMax);
           const pH = nearestPow2(Math.min(origH, safeMax), safeMax);
           candidates.push({ w: pW, h: pH, direct: isPowerOfTwo(origW) && isPowerOfTwo(origH) && origW === pW && origH === pH });
@@ -1230,7 +1584,6 @@
             gl.texParameteri(gl.TEXTURE_2D, gl.TEXTURE_MIN_FILTER, gl.LINEAR);
           }
 
-          // Clear stale error flag
           while (gl.getError() !== gl.NO_ERROR) {}
           gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA, gl.RGBA, gl.UNSIGNED_BYTE, uploadEl);
 
@@ -1250,18 +1603,284 @@
         throw new Error('Texture upload failed on all fallback resolutions.');
       }
 
-      function loadImageFile(file) {
-        if (!file || !file.type.startsWith('image/')) {
-          showToast('请选择有效的图片文件（JPG / PNG / WebP）', 2800);
+      // ============================================================
+      // 8. Multi-Scene Management, Thumbnails & Lazy Loading
+      // ============================================================
+      function createThumbnailFromImg(img) {
+        try {
+          const off = document.createElement('canvas');
+          off.width = 160;
+          off.height = 80;
+          const ctx = off.getContext('2d');
+          ctx.imageSmoothingEnabled = true;
+          ctx.imageSmoothingQuality = 'medium';
+          ctx.drawImage(img, 0, 0, 160, 80);
+          return off.toDataURL('image/jpeg', 0.72);
+        } catch (err) {
+          return null;
+        }
+      }
+
+      function updateStripFades() {
+        const sl = sceneScroll.scrollLeft;
+        const maxSl = sceneScroll.scrollWidth - sceneScroll.clientWidth;
+        sceneScroll.classList.toggle('fade-left', sl > 2);
+        sceneScroll.classList.toggle('fade-right', maxSl > 2 && sl < maxSl - 2);
+      }
+
+      function syncBodySceneClasses() {
+        document.body.classList.toggle('has-user-image', scenes.length > 0);
+        document.body.classList.toggle('has-multi-scenes', scenes.length >= 2);
+        demoHint.style.display = scenes.length > 0 ? 'none' : '';
+      }
+
+      function saveActiveSceneCamera() {
+        if (activeSceneIndex < 0 || !scenes[activeSceneIndex]) return;
+        const s = scenes[activeSceneIndex];
+        s.yaw = state.yaw;
+        s.pitch = state.pitch;
+        s.northOffset = state.northOffset;
+        s.hasCustomNorth = state.hasCustomNorth;
+        s.fov = state.fov;
+        s.planetMode = state.planetMode;
+        s.planetMix = state.planetMix;
+      }
+
+      function applyCardState(card, scene, index) {
+        card.classList.toggle('active', index === activeSceneIndex);
+        card.classList.toggle('calibrated', Boolean(scene.hasCustomNorth));
+        card.classList.toggle('has-thumb', Boolean(scene.thumbUrl));
+        const idxEl = card.querySelector('.scene-idx');
+        if (idxEl) idxEl.textContent = pad2(index + 1);
+        const dimText = scene.width ? ` · ${scene.width}×${scene.height}` : '';
+        const northText = scene.hasCustomNorth ? ' · 已校北' : '';
+        card.title = `${pad2(index + 1)}  ${scene.name}${dimText}${northText}`;
+        if (scene.thumbUrl) {
+          const thumbImg = card.querySelector('.scene-thumb');
+          if (thumbImg && thumbImg.getAttribute('src') !== scene.thumbUrl) {
+            thumbImg.src = scene.thumbUrl;
+          }
+        }
+      }
+
+      function renderSceneStrip() {
+        syncBodySceneClasses();
+        const frag = document.createDocumentFragment();
+        scenes.forEach((scene, idx) => {
+          const card = document.createElement('div');
+          card.className = 'scene-card';
+          card.dataset.id = String(scene.id);
+          card.setAttribute('role', 'button');
+          card.setAttribute('tabindex', '0');
+
+          const img = document.createElement('img');
+          img.className = 'scene-thumb';
+          img.alt = scene.name;
+          img.draggable = false;
+
+          const scrim = document.createElement('div');
+          scrim.className = 'scene-scrim';
+
+          const idxSpan = document.createElement('span');
+          idxSpan.className = 'scene-idx';
+
+          const northDot = document.createElement('span');
+          northDot.className = 'scene-north-dot';
+          northDot.title = '已校准正北';
+
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'scene-name';
+          nameSpan.textContent = stripExt(scene.name);
+
+          const spinner = document.createElement('span');
+          spinner.className = 'scene-spinner';
+
+          const rmBtn = document.createElement('button');
+          rmBtn.className = 'scene-remove';
+          rmBtn.type = 'button';
+          rmBtn.title = '移除该场景';
+          rmBtn.setAttribute('aria-label', `移除 ${scene.name}`);
+          rmBtn.innerHTML = '<svg width="9" height="9" viewBox="0 0 12 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"><line x1="2.5" y1="2.5" x2="9.5" y2="9.5"/><line x1="9.5" y1="2.5" x2="2.5" y2="9.5"/></svg>';
+          rmBtn.addEventListener('click', (e) => {
+            e.stopPropagation();
+            removeSceneById(scene.id);
+          });
+
+          card.addEventListener('click', () => {
+            const curIdx = scenes.findIndex((item) => item.id === scene.id);
+            if (curIdx !== -1 && curIdx !== activeSceneIndex) {
+              switchToScene(curIdx);
+            }
+          });
+          card.addEventListener('keydown', (e) => {
+            if (e.key === 'Enter' || e.key === ' ') {
+              e.preventDefault();
+              const curIdx = scenes.findIndex((item) => item.id === scene.id);
+              if (curIdx !== -1 && curIdx !== activeSceneIndex) {
+                switchToScene(curIdx);
+              }
+            }
+          });
+
+          card.append(img, scrim, idxSpan, northDot, nameSpan, spinner, rmBtn);
+          applyCardState(card, scene, idx);
+          frag.appendChild(card);
+        });
+
+        sceneListEl.innerHTML = '';
+        sceneListEl.appendChild(frag);
+        sceneCurIdxEl.textContent = pad2(Math.max(1, activeSceneIndex + 1));
+        sceneTotIdxEl.textContent = '/ ' + pad2(scenes.length);
+        requestAnimationFrame(() => {
+          scrollActiveCardIntoView(false);
+          updateStripFades();
+        });
+      }
+
+      function refreshSceneCardById(sceneId) {
+        const idx = scenes.findIndex((s) => s.id === sceneId);
+        if (idx === -1) return;
+        const card = sceneListEl.querySelector(`.scene-card[data-id="${sceneId}"]`);
+        if (card) applyCardState(card, scenes[idx], idx);
+      }
+
+      function scrollActiveCardIntoView(smooth = true) {
+        if (activeSceneIndex < 0 || !scenes[activeSceneIndex]) return;
+        const card = sceneListEl.querySelector(`.scene-card[data-id="${scenes[activeSceneIndex].id}"]`);
+        if (card) {
+          card.scrollIntoView({ behavior: smooth ? 'smooth' : 'auto', inline: 'center', block: 'nearest' });
+        }
+      }
+
+      function enqueueThumbs(sceneItems) {
+        for (const s of sceneItems) {
+          if (!s.thumbUrl) thumbQueue.push(s);
+        }
+        if (!thumbWorkerRunning) processThumbQueue();
+      }
+
+      function processThumbQueue() {
+        if (thumbQueue.length === 0) {
+          thumbWorkerRunning = false;
           return;
         }
-        dismissDropOverlay();
+        thumbWorkerRunning = true;
+        const scene = thumbQueue.shift();
 
-        const objUrl = URL.createObjectURL(file);
+        if (!scenes.includes(scene) || scene.thumbUrl) {
+          setTimeout(processThumbQueue, 0);
+          return;
+        }
+
         const img = new Image();
         img.decoding = 'async';
+        if (scene.isRemoteUrl) img.crossOrigin = 'anonymous';
+
+        const finish = () => {
+          img.onload = null;
+          img.onerror = null;
+          img.src = '';
+          setTimeout(processThumbQueue, 16);
+        };
 
         img.onload = () => {
+          if (scenes.includes(scene) && !scene.thumbUrl) {
+            scene.width = img.naturalWidth || scene.width;
+            scene.height = img.naturalHeight || scene.height;
+            const thumb = createThumbnailFromImg(img);
+            if (thumb) {
+              scene.thumbUrl = thumb;
+              refreshSceneCardById(scene.id);
+            }
+          }
+          finish();
+        };
+
+        img.onerror = finish;
+        img.src = scene.url;
+      }
+
+      function restoreDemoScene() {
+        switchLoadToken++;
+        activeSceneIndex = -1;
+        activeAnim = null;
+        setAutoRotate(false);
+
+        demoCanvas = createSeamlessDemoCanvas();
+        const newTex = uploadTextureWithFallback(demoCanvas, demoCanvas.width, demoCanvas.height);
+        const oldTex = activeTexture;
+        activeTexture = newTex;
+        if (oldTex) gl.deleteTexture(oldTex);
+
+        state.yaw = 0;
+        state.pitch = 0;
+        state.northOffset = 0;
+        state.hasCustomNorth = false;
+        state.fov = DEFAULT_FOV;
+        state.planetMode = false;
+        state.planetMix = 0;
+        btnPlanet.classList.remove('active');
+
+        sourceLabel.textContent = '演示天际线 · 2048×1024';
+        renderSceneStrip();
+        renderFrame();
+        updateHUD(true);
+      }
+
+      function removeSceneById(sceneId) {
+        const idx = scenes.findIndex((s) => s.id === sceneId);
+        if (idx === -1) return;
+
+        const removed = scenes[idx];
+        if (!removed.isUrl && removed.url) {
+          URL.revokeObjectURL(removed.url);
+        }
+        scenes.splice(idx, 1);
+
+        if (scenes.length === 0) {
+          restoreDemoScene();
+          showToast('已清空全部场景，返回演示天际线', 2000);
+          return;
+        }
+
+        if (idx < activeSceneIndex) {
+          activeSceneIndex--;
+          renderSceneStrip();
+        } else if (idx === activeSceneIndex) {
+          const nextIdx = Math.min(idx, scenes.length - 1);
+          activeSceneIndex = -1;
+          renderSceneStrip();
+          switchToScene(nextIdx);
+        } else {
+          renderSceneStrip();
+        }
+      }
+
+      function switchToScene(index, opts = {}) {
+        if (index < 0 || index >= scenes.length) return;
+        saveActiveSceneCamera();
+
+        const targetScene = scenes[index];
+        const token = ++switchLoadToken;
+
+        sceneListEl.querySelectorAll('.scene-card.loading').forEach((el) => el.classList.remove('loading'));
+        const targetCard = sceneListEl.querySelector(`.scene-card[data-id="${targetScene.id}"]`);
+        if (targetCard) targetCard.classList.add('loading');
+
+        if (targetScene.isUrl && !opts.silent) {
+          showToast(`正在加载：${targetScene.name}…`, 3200);
+        }
+
+        const img = new Image();
+        img.decoding = 'async';
+        if (targetScene.isRemoteUrl) {
+          img.crossOrigin = 'anonymous';
+        }
+
+        img.onload = () => {
+          if (targetCard) targetCard.classList.remove('loading');
+          if (token !== switchLoadToken || !scenes.includes(targetScene)) return;
+
           try {
             if (!img.naturalWidth || !img.naturalHeight) {
               throw new Error('Empty image dimensions');
@@ -1269,52 +1888,189 @@
             const newTex = uploadTextureWithFallback(img, img.naturalWidth, img.naturalHeight);
             const oldTex = activeTexture;
             activeTexture = newTex;
-            if (oldTex) {
-              gl.deleteTexture(oldTex);
-            }
+            if (oldTex) gl.deleteTexture(oldTex);
             demoCanvas = null;
 
-            // Reset view cleanly onto imported image
-            activeAnim = null;
-            state.hasUserImage = true;
-            state.yaw = 0;
-            state.pitch = 0;
-            state.northOffset = 0;
-            state.fov = DEFAULT_FOV;
-            state.planetMode = false;
-            state.planetMix = 0;
-            setAutoRotate(false);
-            btnPlanet.classList.remove('active');
+            targetScene.width = img.naturalWidth;
+            targetScene.height = img.naturalHeight;
+            if (!targetScene.thumbUrl) {
+              const thumb = createThumbnailFromImg(img);
+              if (thumb) targetScene.thumbUrl = thumb;
+            }
 
-            sourceLabel.textContent = `${file.name} · ${img.naturalWidth}×${img.naturalHeight}`;
-            demoHint.style.display = 'none';
+            const newIdx = scenes.indexOf(targetScene);
+            const prevIdx = activeSceneIndex;
+            activeSceneIndex = newIdx;
+
+            activeAnim = null;
+            setAutoRotate(false);
+            state.yaw = targetScene.yaw;
+            state.pitch = targetScene.pitch;
+            state.northOffset = targetScene.northOffset;
+            state.hasCustomNorth = targetScene.hasCustomNorth;
+            state.fov = targetScene.fov;
+            state.planetMode = targetScene.planetMode;
+            state.planetMix = targetScene.planetMix;
+            btnPlanet.classList.toggle('active', state.planetMode);
+
+            sourceLabel.textContent = `${targetScene.name} · ${img.naturalWidth}×${img.naturalHeight}`;
+            syncBodySceneClasses();
+
+            // Update card visuals cleanly without full DOM rebuild if already mounted
+            sceneCurIdxEl.textContent = pad2(newIdx + 1);
+            sceneTotIdxEl.textContent = '/ ' + pad2(scenes.length);
+            if (prevIdx >= 0 && scenes[prevIdx]) refreshSceneCardById(scenes[prevIdx].id);
+            refreshSceneCardById(targetScene.id);
+            scrollActiveCardIntoView(true);
 
             renderFrame();
             updateHUD(true);
 
-            const aspect = img.naturalWidth / img.naturalHeight;
-            if (Math.abs(aspect - 2) > 0.15) {
-              showToast('当前图片非标准 2:1 比例，已按全景球面映射', 3500);
-            } else {
-              showToast(`已无损加载：${file.name}`, 2400);
+            if (!opts.silent) {
+              const aspect = img.naturalWidth / img.naturalHeight;
+              if (Math.abs(aspect - 2) > 0.15) {
+                showToast('当前图片非标准 2:1 比例，已按全景球面映射', 3200);
+              } else if (opts.customToast) {
+                showToast(opts.customToast, 2400);
+              }
             }
           } catch (err) {
-            showToast('图片加载失败，请尝试其他全景图片', 3200);
-          } finally {
-            URL.revokeObjectURL(objUrl);
+            showToast(targetScene.isUrl
+              ? 'URL 图片渲染失败，请检查跨域 (CORS) 或图片格式'
+              : `场景加载失败：${targetScene.name}`, 3200);
           }
         };
 
         img.onerror = () => {
-          URL.revokeObjectURL(objUrl);
-          showToast('无法解码该图片文件', 2800);
+          if (targetCard) targetCard.classList.remove('loading');
+          if (token !== switchLoadToken) return;
+          showToast(targetScene.isUrl
+            ? `找不到或无法加载图片：${targetScene.name}`
+            : `无法解码图片：${targetScene.name}`, 3400);
         };
 
-        img.src = objUrl;
+        img.src = targetScene.url;
+      }
+
+      function addImageFiles(fileList) {
+        if (!fileList || fileList.length === 0) return;
+        dismissDropOverlay();
+
+        const rawFiles = Array.from(fileList);
+        const validFiles = rawFiles.filter(isImageFile);
+        const skippedInvalid = rawFiles.length - validFiles.length;
+
+        if (validFiles.length === 0) {
+          showToast('请选择有效的图片文件（JPG / PNG / WebP）', 2800);
+          return;
+        }
+
+        // Natural numeric sort so DJI_0031, DJI_0032, DJI_0033 stay in order
+        validFiles.sort((a, b) => a.name.localeCompare(b.name, undefined, { numeric: true, sensitivity: 'base' }));
+
+        const existingKeys = new Set(scenes.map((s) => s.fileKey));
+        const newlyAdded = [];
+        let firstExistingDupIdx = -1;
+
+        for (const file of validFiles) {
+          const key = `${file.name}|${file.size}|${file.lastModified}`;
+          if (existingKeys.has(key)) {
+            if (firstExistingDupIdx === -1) {
+              firstExistingDupIdx = scenes.findIndex((s) => s.fileKey === key);
+            }
+            continue;
+          }
+          existingKeys.add(key);
+
+          const scene = {
+            id: nextSceneUid++,
+            name: file.name,
+            fileKey: key,
+            url: URL.createObjectURL(file),
+            isUrl: false,
+            isRemoteUrl: false,
+            width: 0,
+            height: 0,
+            thumbUrl: null,
+            yaw: 0,
+            pitch: 0,
+            northOffset: 0,
+            hasCustomNorth: false,
+            fov: DEFAULT_FOV,
+            planetMode: false,
+            planetMix: 0
+          };
+          scenes.push(scene);
+          newlyAdded.push(scene);
+        }
+
+        if (newlyAdded.length === 0) {
+          if (firstExistingDupIdx !== -1 && firstExistingDupIdx !== activeSceneIndex) {
+            switchToScene(firstExistingDupIdx, { customToast: `已切换到已有场景：${scenes[firstExistingDupIdx].name}` });
+          } else {
+            showToast('这些图片已在场景栏中', 2000);
+          }
+          return;
+        }
+
+        const firstNewIdx = scenes.indexOf(newlyAdded[0]);
+        renderSceneStrip();
+
+        let msg = newlyAdded.length === 1
+          ? `已加载：${newlyAdded[0].name}`
+          : `已添加 ${newlyAdded.length} 个场景（共 ${scenes.length} 个）`;
+        if (skippedInvalid > 0) msg += ` · 忽略 ${skippedInvalid} 个非图片文件`;
+
+        // Immediately load first newly added scene (and decode its thumbnail synchronously)
+        switchToScene(firstNewIdx, { customToast: msg });
+
+        // Queue remaining newly added thumbnails sequentially in the background
+        if (newlyAdded.length > 1) {
+          enqueueThumbs(newlyAdded.slice(1));
+        }
+      }
+
+      function addImageFromUrl(rawParam) {
+        const cleaned = rawParam.trim();
+        if (!cleaned) return;
+
+        const targetUrl = (/^(https?:)?\/\//i.test(cleaned) || cleaned.startsWith('./') || cleaned.startsWith('../') || cleaned.startsWith('/'))
+          ? cleaned
+          : './' + cleaned;
+        const displayName = decodeURIComponent(cleaned.split('/').pop().split('?')[0] || cleaned);
+        const isRemoteUrl = /^https?:\/\//i.test(targetUrl);
+
+        const scene = {
+          id: nextSceneUid++,
+          name: displayName,
+          fileKey: 'url:' + targetUrl,
+          url: targetUrl,
+          isUrl: true,
+          isRemoteUrl,
+          width: 0,
+          height: 0,
+          thumbUrl: null,
+          yaw: 0,
+          pitch: 0,
+          northOffset: 0,
+          hasCustomNorth: false,
+          fov: DEFAULT_FOV,
+          planetMode: false,
+          planetMix: 0
+        };
+        scenes.push(scene);
+        renderSceneStrip();
+        switchToScene(scenes.length - 1, { customToast: `已加载：${displayName}` });
+      }
+
+      function stepScene(dir) {
+        if (scenes.length < 2) return;
+        const nextIdx = (activeSceneIndex + dir + scenes.length) % scenes.length;
+        switchToScene(nextIdx);
       }
 
       // ============================================================
-      // 8. Rendering & Real-Time Locked HUD
+      // 9. Rendering & Real-Time Locked HUD
       // ============================================================
       function resizeCanvas() {
         if (!gl) return;
@@ -1328,6 +2084,7 @@
           gl.viewport(0, 0, w, h);
         }
         renderFrame();
+        updateStripFades();
       }
 
       function renderFrame() {
@@ -1350,14 +2107,12 @@
         const cardText = getCardinal(heading);
         const isNorth = cardText === 'N';
 
-        // 1. Compass rotor & upright counter-rotated labels (ZERO CSS transition)
         compassRotor.setAttribute('transform', `rotate(${-heading} 30 30)`);
         lblN.setAttribute('transform', `rotate(${heading} 30 12.5)`);
         lblE.setAttribute('transform', `rotate(${heading} 47.5 30)`);
         lblS.setAttribute('transform', `rotate(${heading} 30 47.5)`);
         lblW.setAttribute('transform', `rotate(${heading} 12.5 30)`);
 
-        // 2. Top-center heading tape slide (ZERO CSS transition)
         tapeTrack.style.transform = `translate3d(${-heading * PX_PER_DEG}px, 0, 0)`;
 
         if (force || headingText !== hudCache.headingText) {
@@ -1373,7 +2128,6 @@
           hudCache.cardIsNorth = isNorth;
         }
 
-        // 3. Bottom-left micro telemetry
         const pitchSign = state.pitch >= 0 ? '+' : '';
         const tText = `俯仰 ${pitchSign}${state.pitch.toFixed(1)}° · 视角 ${Math.round(state.fov)}°`;
         if (force || tText !== hudCache.telemetryText) {
@@ -1382,7 +2136,6 @@
         }
       }
 
-      // On-demand animation loop (sleeps completely when idle)
       function ensureLoop() {
         if (!rafId) {
           lastFrameTime = performance.now();
@@ -1455,7 +2208,7 @@
       }
 
       // ============================================================
-      // 9. Actions
+      // 10. Actions
       // ============================================================
       function setAutoRotate(enabled) {
         state.autoRotate = Boolean(enabled);
@@ -1470,6 +2223,12 @@
         activeAnim = null;
         setAutoRotate(false);
         state.northOffset = state.yaw;
+        state.hasCustomNorth = true;
+        if (activeSceneIndex >= 0 && scenes[activeSceneIndex]) {
+          scenes[activeSceneIndex].northOffset = state.northOffset;
+          scenes[activeSceneIndex].hasCustomNorth = true;
+          refreshSceneCardById(scenes[activeSceneIndex].id);
+        }
         updateHUD(true);
         triggerNorthPulse();
         showToast('已将当前朝向设为正北 (0°)', 1800);
@@ -1515,7 +2274,7 @@
       }
 
       // ============================================================
-      // 10. Direct 1:1 Pointer Drag, Pinch Zoom, Wheel & Tape Drag
+      // 11. Direct 1:1 Pointer Drag, Pinch Zoom, Wheel & Tape Drag
       // ============================================================
       function anchorSingleDrag(pointerId, clientX, clientY) {
         drag.active = true;
@@ -1605,7 +2364,6 @@
           pinch.active = false;
           canvas.classList.remove('dragging');
         } else if (activePointers.size === 1) {
-          // Seamless 2 -> 1 finger re-anchor so view never jumps
           pinch.active = false;
           const [remId, remPt] = activePointers.entries().next().value;
           anchorSingleDrag(remId, remPt.x, remPt.y);
@@ -1639,7 +2397,19 @@
         tapeDrag.startYaw = state.yaw;
       });
 
-      // Wheel FOV zoom (cancels active animation; re-anchors if dragging)
+      // Keep scene strip interactions strictly isolated from canvas
+      sceneStrip.addEventListener('pointerdown', (e) => e.stopPropagation());
+      sceneStrip.addEventListener('wheel', (e) => {
+        e.stopPropagation();
+        if (sceneScroll.scrollWidth > sceneScroll.clientWidth) {
+          e.preventDefault();
+          sceneScroll.scrollLeft += Math.abs(e.deltaX) > Math.abs(e.deltaY) ? e.deltaX : e.deltaY;
+          updateStripFades();
+        }
+      }, { passive: false });
+      sceneScroll.addEventListener('scroll', updateStripFades, { passive: true });
+
+      // Wheel FOV zoom on canvas
       canvas.addEventListener('wheel', (e) => {
         e.preventDefault();
         activeAnim = null;
@@ -1655,26 +2425,33 @@
       }, { passive: false });
 
       // ============================================================
-      // 11. UI Controls & Keyboard Shortcuts
+      // 12. UI Controls & Keyboard Shortcuts
       // ============================================================
-      compassBtn.addEventListener('click', returnToNorth);
-      setNorthBtn.addEventListener('click', setCurrentAsNorth);
+      compassBtn.addEventListener('click', (e) => { e.currentTarget.blur(); returnToNorth(); });
+      setNorthBtn.addEventListener('click', (e) => { e.currentTarget.blur(); setCurrentAsNorth(); });
       setNorthBtn.addEventListener('mouseenter', () => aimCrosshair.classList.add('visible'));
       setNorthBtn.addEventListener('mouseleave', () => aimCrosshair.classList.remove('visible'));
 
-      btnImport.addEventListener('click', () => fileInput.click());
+      const triggerImport = (e) => {
+        if (e && e.currentTarget) e.currentTarget.blur();
+        fileInput.click();
+      };
+      btnImport.addEventListener('click', triggerImport);
+      btnSceneAdd.addEventListener('click', triggerImport);
+
       fileInput.addEventListener('change', () => {
-        const file = fileInput.files && fileInput.files[0];
-        if (file) loadImageFile(file);
+        if (fileInput.files && fileInput.files.length > 0) {
+          addImageFiles(fileInput.files);
+        }
         fileInput.value = '';
       });
 
-      btnAuto.addEventListener('click', () => setAutoRotate(!state.autoRotate));
-      btnPlanet.addEventListener('click', togglePlanetMode);
-      btnReset.addEventListener('click', resetView);
-      btnPure.addEventListener('click', togglePureMode);
-      btnFull.addEventListener('click', toggleFullscreen);
-      hudRestorePill.addEventListener('click', togglePureMode);
+      btnAuto.addEventListener('click', (e) => { e.currentTarget.blur(); setAutoRotate(!state.autoRotate); });
+      btnPlanet.addEventListener('click', (e) => { e.currentTarget.blur(); togglePlanetMode(); });
+      btnReset.addEventListener('click', (e) => { e.currentTarget.blur(); resetView(); });
+      btnPure.addEventListener('click', (e) => { e.currentTarget.blur(); togglePureMode(); });
+      btnFull.addEventListener('click', (e) => { e.currentTarget.blur(); toggleFullscreen(); });
+      hudRestorePill.addEventListener('click', (e) => { e.currentTarget.blur(); togglePureMode(); });
 
       document.addEventListener('fullscreenchange', () => {
         btnFull.classList.toggle('active', Boolean(document.fullscreenElement));
@@ -1700,10 +2477,14 @@
           togglePureMode();
         } else if (key === 'f') {
           toggleFullscreen();
+        } else if (e.key === 'ArrowLeft' || key === '[') {
+          if (scenes.length >= 2) { e.preventDefault(); stepScene(-1); }
+        } else if (e.key === 'ArrowRight' || key === ']') {
+          if (scenes.length >= 2) { e.preventDefault(); stepScene(1); }
         }
       });
 
-      // Full-window drag-and-drop file loading
+      // Full-window drag-and-drop multi-file loading
       let dragCounter = 0;
       const dismissDropOverlay = () => {
         dragCounter = 0;
@@ -1731,12 +2512,19 @@
       window.addEventListener('drop', (e) => {
         e.preventDefault();
         dismissDropOverlay();
-        const file = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-        if (file) loadImageFile(file);
+        if (e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files.length > 0) {
+          addImageFiles(e.dataTransfer.files);
+        }
+      });
+
+      window.addEventListener('beforeunload', () => {
+        for (const s of scenes) {
+          if (!s.isUrl && s.url) URL.revokeObjectURL(s.url);
+        }
       });
 
       // ============================================================
-      // 12. Boot
+      // 13. Boot (with ?img= auto-loader)
       // ============================================================
       if (initWebGL()) {
         demoCanvas = createSeamlessDemoCanvas();
@@ -1748,6 +2536,12 @@
 
         resizeCanvas();
         updateHUD(true);
+
+        const urlParams = new URLSearchParams(window.location.search);
+        const imgParam = urlParams.get('img');
+        if (imgParam) {
+          addImageFromUrl(imgParam);
+        }
       }
     })();
   </script>
